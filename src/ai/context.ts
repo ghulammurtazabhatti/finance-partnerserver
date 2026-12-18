@@ -2,6 +2,7 @@
 import { User } from '../models/User';
 import { getDay } from '../services/dayService';
 import { listGoals } from '../services/goalService';
+import { listSources } from '../services/incomeService';
 import { listItems } from '../services/itemService';
 import { closeStatus } from '../services/monthCloseService';
 import { DAYS_PER_MONTH, getPlanSummary, WEEKS_PER_MONTH } from '../services/planService';
@@ -15,8 +16,9 @@ const PER_MONTH = { monthly: 1, weekly: WEEKS_PER_MONTH, daily: DAYS_PER_MONTH }
 export async function buildContext(userId: string) {
   const user = await User.findById(userId).select('name timezone').lean();
   const today = dateKeyIn(user!.timezone);
-  const [summary, day, goals, items, monthEnd] = await Promise.all([
+  const [summary, income, day, goals, items, monthEnd] = await Promise.all([
     getPlanSummary(userId),
+    listSources(userId),
     getDay(userId, today),
     listGoals(userId),
     listItems(userId),
@@ -26,7 +28,9 @@ export async function buildContext(userId: string) {
     firstName: user!.name.trim().split(/\s+/)[0],
     today,
     weekday: WEEKDAYS[weekdayOf(today)],
-    salary: rs(summary.fixedIncome),
+    incomeSources: income.sources.map((s) => ({ name: s.name, kind: s.kind })),
+    fixedIncome: rs(summary.fixedIncome),
+    sideIncomeThisMonth: rs(summary.sideIncomeThisMonth),
     thisMonth: {
       plannedSpending: rs(summary.planTotal),
       spentSoFar: rs(summary.spentSoFar),

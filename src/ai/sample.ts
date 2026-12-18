@@ -2,7 +2,14 @@
 export const SAMPLE = {
   firstName: 'Ali',
   today: new Date().toISOString().slice(0, 10),
-  salary: 'Rs 100,000',
+  incomeSources: [
+    { name: 'Salary', kind: 'fixed' },
+    { name: 'Shop', kind: 'side' },
+    { name: 'Freelance', kind: 'side' },
+    { name: 'Tuition', kind: 'side' },
+  ],
+  fixedIncome: 'Rs 100,000',
+  sideIncomeThisMonth: 'Rs 0',
   thisMonth: { plannedSpending: 'Rs 57,000', spentSoFar: 'Rs 30,000', expectedSaving: 'Rs 43,000' },
   todayItems: [
     { name: 'Milk', amount: 'Rs 200', kind: 'daily' },

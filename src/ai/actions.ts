@@ -3,6 +3,8 @@
 import { User } from '../models/User';
 import { getDay, addExtra, confirmDay, skipItem, unskipItem } from '../services/dayService';
 import { createGoal, listGoals } from '../services/goalService';
+import { addEntry, createSource, listSources } from '../services/incomeService';
+import { BUSINESS } from '../services/incomeSetup';
 import { createItem, deleteItem, listItems } from '../services/itemService';
 import { closeMonth, closeStatus } from '../services/monthCloseService';
 import { updateProfile } from '../services/profileService';
@@ -22,7 +24,9 @@ export type ActionData =
   | { type: 'confirm_day'; date: string }
   | { type: 'add_goal'; name: string; target: number; startSaved: number }
   | { type: 'split_month_end'; month: string; amount: number; splits: { goalId: string; amount: number }[] }
-  | { type: 'set_salary'; salary: number };
+  | { type: 'set_salary'; salary: number }
+  | { type: 'add_side_income'; date: string; sourceId: string; name: string; amount: number; note?: string }
+  | { type: 'add_income_source'; name: string; kind: 'fixed' | 'side'; amount: number };
 
 // Either a card to confirm, or a short question / explanation for the user
 export type Proposal = { data: ActionData; summary: string } | { ask: string };
@@ -101,6 +105,21 @@ export async function propose(userId: string, tool: ToolName, raw: unknown): Pro
         summary: `New goal: ${args.name}, target ${rs(args.target)}${startSaved ? `, already saved ${rs(startSaved)}` : ''}?`,
       };
     }
+    case 'add_side_income':
+      return proposeIncome(userId, today, parsed.data as ArgsOf<'add_side_income'>);
+    case 'add_income_source': {
+      const { name, kind, amount = 0 } = parsed.data as ArgsOf<'add_income_source'>;
+      const same = (await listSources(userId)).sources.find((s) => s.name.toLowerCase() === name.toLowerCase());
+      if (same) return { ask: `You already have an income source called ${same.name}.` };
+      if (kind === 'fixed' && !amount) return { ask: `How much do you get from ${name} every month?` };
+      return {
+        data: { type: tool, name, kind, amount: kind === 'fixed' ? amount : 0 },
+        summary:
+          kind === 'fixed'
+            ? `Add ${name} as fixed income, ${rs(amount)} every month?`
+            : `Add ${name} as side income? It counts only when you record what you earn.`,
+      };
+    }
     case 'split_month_end':
       return proposeSplit(userId, today.slice(0, 7), parsed.data as ArgsOf<'split_month_end'>);
     case 'set_salary': {
@@ -110,6 +129,30 @@ export async function propose(userId: string, tool: ToolName, raw: unknown): Pro
     default:
       return { ask: 'Sorry, I cannot do that.' };
   }
+}
+
+// Words that only say "side income", not which one
+const ANY_SOURCE = new Set(['side', 'business', 'work', 'income', 'job', 'my', 'the']);
+
+async function proposeIncome(userId: string, today: string, args: ArgsOf<'add_side_income'>): Promise<Proposal> {
+  const date = resolveDay(args.date, today);
+  if (!date) return { ask: BAD_DATE };
+  const sides = (await listSources(userId)).sources.filter((s) => s.kind === 'side');
+  if (!sides.length) {
+    return { ask: 'You have no side income yet. First say its name, for example: "add Shop as side income".' };
+  }
+  const query = args.sourceName ?? '';
+  const unclear = query.toLowerCase().split(/\s+/).every((w) => !w || ANY_SOURCE.has(w));
+  let match = matchByName(query, sides);
+  // With one source there is nothing to choose, unless the user named something else
+  if ('none' in match && sides.length === 1 && (unclear || sides[0].name === BUSINESS)) match = { found: sides[0] };
+  if ('none' in match && unclear) match = { many: sides };
+  const source = pick(match, query, sides);
+  if ('ask' in source) return source;
+  return {
+    data: { type: 'add_side_income', date, sourceId: source.id, name: source.name, amount: args.amount, note: args.note },
+    summary: `Record ${rs(args.amount)} income from ${source.name} ${onDay(date, today)}?`,
+  };
 }
 
 async function proposeSplit(userId: string, month: string, args: ArgsOf<'split_month_end'>): Promise<Proposal> {
@@ -171,6 +214,12 @@ export async function execute(userId: string, data: ActionData): Promise<string>
     case 'set_salary':
       await updateProfile(userId, { salary: data.salary });
       return `Your salary is now ${rs(data.salary)}.`;
+    case 'add_side_income':
+      await addEntry(userId, { sourceId: data.sourceId, date: data.date, amount: data.amount, note: data.note });
+      return `Saved: ${rs(data.amount)} from ${data.name}.`;
+    case 'add_income_source':
+      await createSource(userId, data);
+      return `${data.name} is added to your income.`;
     case 'split_month_end': {
       const result = await closeMonth(userId, data.month, data.amount, data.splits);
       const lines = result.goals.map((g) => `• ${g.name}: now ${g.percent}%${g.reached ? '. Goal reached!' : ''}`);

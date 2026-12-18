@@ -44,6 +44,24 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     },
   ),
   declare('set_salary', 'Change the monthly salary.', { amount: rupees }),
+  declare(
+    'add_side_income',
+    'Record money the user earned from side income (business, freelance, tuition, rent...).',
+    {
+      sourceName: { ...name, description: 'The user\'s own words for where the money came from, e.g. "tuition" or "side business". Never pick a source they did not say.' },
+      date,
+      amount: rupees,
+      note: { type: 'string', description: 'Only for extra detail the user gave. Usually leave out.' },
+    },
+    ['date', 'amount'],
+  ),
+  declare(
+    'add_income_source',
+    'Add a new income source. It does not record money earned.',
+    { name, kind: { type: 'string', enum: ['fixed', 'side'], description: 'fixed = same every month' }, amount: { ...rupees, description: 'Monthly amount, only for fixed' } },
+    ['name', 'kind'],
+  ),
+  declare('show_income', 'Read the income sources and the income of this month.'),
 ];
 
 const day = z.string().min(1);
@@ -68,10 +86,18 @@ export const toolArgs = {
     splits: z.array(z.object({ goalName: text, amount: money.optional() })).min(1).max(20),
   }),
   set_salary: z.object({ amount: money }),
+  add_side_income: z.object({
+    sourceName: z.string().trim().max(80).optional(),
+    date: day,
+    amount: positive,
+    note: z.string().trim().max(120).optional(),
+  }),
+  add_income_source: z.object({ name: text, kind: z.enum(['fixed', 'side']), amount: money.optional() }),
+  show_income: z.object({}),
 };
 
 export type ToolName = keyof typeof toolArgs;
 export type ArgsOf<T extends ToolName> = z.infer<(typeof toolArgs)[T]>;
 
 export const isToolName = (value: string): value is ToolName => value in toolArgs;
-export const SHOW_TOOLS: ToolName[] = ['show_day', 'show_month', 'show_goals'];
+export const SHOW_TOOLS: ToolName[] = ['show_day', 'show_month', 'show_goals', 'show_income'];

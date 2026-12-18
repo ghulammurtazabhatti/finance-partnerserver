@@ -1,6 +1,7 @@
 // The read-only tools. Their result goes back to the AI, which words the answer.
 import { getDay, getMonth } from '../services/dayService';
 import { listGoals } from '../services/goalService';
+import { listSources } from '../services/incomeService';
 import { getPlanSummary } from '../services/planService';
 import { getTimeZone } from '../services/userService';
 import { dateKeyIn } from '../utils/dates';
@@ -21,6 +22,7 @@ export async function show(userId: string, tool: ToolName, raw: unknown): Promis
       items: day.items.map((i) => ({ name: i.name, amount: rs(i.amount), notBought: i.skipped })),
       extras: day.extras.map((e) => ({ name: e.name, amount: rs(e.amount) })),
       total: rs(day.total),
+      income: day.incomes.map((i) => ({ from: i.sourceName, amount: rs(i.amount) })),
     };
   }
   if (tool === 'show_month') {
@@ -31,6 +33,19 @@ export async function show(userId: string, tool: ToolName, raw: unknown): Promis
       savedByNotBuying: rs(month.notBoughtSaved),
       extraSpending: rs(month.extraTotal),
       expectedSaving: rs(summary.expectedSaving),
+    };
+  }
+  if (tool === 'show_income') {
+    const income = await listSources(userId);
+    return {
+      sources: income.sources.map((s) => ({
+        name: s.name,
+        kind: s.kind,
+        thisMonth: rs(s.kind === 'fixed' ? s.amount : s.monthTotal),
+      })),
+      fixedIncome: rs(income.fixedIncome),
+      sideIncomeThisMonth: rs(income.sideIncomeThisMonth),
+      sideIncomeAverageLast3Months: rs(income.sideIncomeAvg3),
     };
   }
   const list = await listGoals(userId);

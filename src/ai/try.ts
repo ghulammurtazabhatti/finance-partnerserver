@@ -17,6 +17,10 @@ const SENTENCES = [
   "I didn't buy vegetables yesterday",
   'show my goals',
   'how can I save more?',
+  'aaj dukan se 5000 kamaye',
+  'freelance ka 30 hazar aaya',
+  'is mahine tuition se 15000 mile',
+  'I earned 8000 from my side business today',
 ];
 
 async function main() {

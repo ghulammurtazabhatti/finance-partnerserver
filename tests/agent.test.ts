@@ -49,6 +49,61 @@ describe('name matching', () => {
   });
 });
 
+describe('income', () => {
+  const addSide = (auth: Auth, name: string) => post(auth, '/income/sources', { name, kind: 'side' });
+
+  it('records side income after Yes, matching "dukan" to Shop', async () => {
+    const auth = await userWithData();
+    await addSide(auth, 'Shop');
+    await addSide(auth, 'Tuition');
+    aiCalls('add_side_income', { sourceName: 'dukan', date: 'today', amount: 5000 });
+    const body = await say(auth, 'aaj dukan se 5000 kamaye');
+    expect(body.pendingAction.summary).toBe('Record Rs 5,000 income from Shop today?');
+    expect((await get(auth, '/plan/summary')).body.sideIncomeThisMonth).toBe(0);
+    await confirm(auth, body.pendingAction.id);
+    expect((await get(auth, '/plan/summary')).body).toMatchObject({ sideIncomeThisMonth: 5000, incomeThisMonth: 105000 });
+  });
+
+  it('asks which source when it is not clear', async () => {
+    const auth = await userWithData();
+    await addSide(auth, 'Shop');
+    await addSide(auth, 'Tuition');
+    for (const sourceName of [undefined, 'side business', 'freelance']) {
+      aiCalls('add_side_income', { sourceName, date: 'today', amount: 100 });
+      const body = await say(auth, 'I earned 100');
+      expect(body.pendingAction).toBeUndefined();
+      expect(body.reply).toContain('Shop');
+      expect(body.reply).toContain('Tuition');
+    }
+  });
+
+  it('uses the only side source when none is named', async () => {
+    const auth = await userWithData();
+    await addSide(auth, 'Shop');
+    aiCalls('add_side_income', { sourceName: 'side business', date: 'today', amount: 8000 });
+    expect((await say(auth, 'x')).pendingAction.summary).toContain('from Shop');
+  });
+
+  it('adds a source, and needs an amount for fixed income', async () => {
+    const auth = await userWithData();
+    aiCalls('add_income_source', { name: 'Rent', kind: 'fixed' });
+    expect((await say(auth, 'x')).reply).toContain('every month');
+    aiCalls('add_income_source', { name: 'Rent', kind: 'fixed', amount: 15000 });
+    await confirm(auth, (await say(auth, 'x')).pendingAction.id);
+    expect((await get(auth, '/plan/summary')).body.fixedIncome).toBe(115000);
+  });
+
+  it('reads income back to the AI and sends source names without ids', async () => {
+    const auth = await userWithData();
+    await addSide(auth, 'Shop');
+    aiCalls('show_income');
+    ai.generate.mockResolvedValueOnce(answer('Here is your income.'));
+    expect((await say(auth, 'show my income')).reply).toBe('Here is your income.');
+    const { system } = ai.generate.mock.calls[0][0];
+    expect(system).toContain('"incomeSources":[{"name":"Salary","kind":"fixed"},{"name":"Shop","kind":"side"}]');
+  });
+});
+
 describe('each tool proposes, and confirm runs the service', () => {
   const cases: [string, object, string, (auth: Auth) => Promise<void>][] = [
     ['skip_daily_item', { date: 'today', itemName: 'doodh' }, 'Mark Milk (Rs 200) as NOT bought today?', async (a) => {

@@ -11,6 +11,11 @@ const SAME_WORD: Record<string, string> = {
   chai: 'tea',
   dawai: 'medicine',
   dawa: 'medicine',
+  dukan: 'shop',
+  dukaan: 'shop',
+  'دکان': 'shop',
+  kiraya: 'rent',
+  karaya: 'rent',
 };
 const GENERIC = new Set(['the', 'and', 'for', 'new', 'own', 'my', 'kids', 'money']);
 
