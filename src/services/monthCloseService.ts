@@ -7,6 +7,8 @@ import { dateKeyIn } from '../utils/dates';
 import { loadGoals } from './goalService';
 import { percentOf } from './goalProgress';
 import { getPlanSummary } from './planService';
+import { isUnlocked } from './rewardService';
+import { RewardClaim } from '../models/RewardClaim';
 import { getTimeZone } from './userService';
 
 export const MONTH_END_FIRST_DAY = 28;
@@ -78,6 +80,7 @@ export async function closeMonth(userId: string, month: string, amount: number, 
   return {
     month,
     amount,
+    rewardUnlocked: await isUnlocked(userId),
     goals: after
       .filter((g) => used.some((s) => s.goalId === g.goal.id))
       .map((g) => ({
@@ -95,6 +98,9 @@ export async function undoClose(userId: string, month: string) {
   }
   const close = await MonthClose.findOne({ userId, month });
   if (!close) throw ApiError.notFound('This month is not closed');
+  if (await RewardClaim.exists({ userId, monthsUsed: month })) {
+    throw ApiError.conflict('You already claimed a reward with this month, so it cannot be undone');
+  }
   await GoalDeposit.deleteMany({ userId, month });
   await close.deleteOne();
   await loadGoals(userId); // a "reached" goal can become "active" again

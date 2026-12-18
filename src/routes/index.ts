@@ -8,6 +8,7 @@ import { itemsRouter } from './items.routes';
 import { meRouter } from './me.routes';
 import { monthsRouter } from './months.routes';
 import { planRouter } from './plan.routes';
+import { rewardsRouter } from './rewards.routes';
 
 export const apiRouter = Router();
 
@@ -19,3 +20,4 @@ apiRouter.use('/plan', planRouter);
 apiRouter.use('/days', daysRouter);
 apiRouter.use('/months', monthsRouter);
 apiRouter.use('/goals', goalsRouter);
+apiRouter.use('/rewards', rewardsRouter);
