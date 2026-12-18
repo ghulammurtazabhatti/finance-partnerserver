@@ -1,0 +1,183 @@
+// Turns a change the AI chose into a proposal, and runs it after the user's Yes.
+// Money work is done by the existing services.
+import { User } from '../models/User';
+import { getDay, addExtra, confirmDay, skipItem, unskipItem } from '../services/dayService';
+import { createGoal, listGoals } from '../services/goalService';
+import { createItem, deleteItem, listItems } from '../services/itemService';
+import { closeMonth, closeStatus } from '../services/monthCloseService';
+import { updateProfile } from '../services/profileService';
+import { splitEqually } from '../services/splitEqually';
+import { getTimeZone } from '../services/userService';
+import { dateKeyIn } from '../utils/dates';
+import { rs } from '../utils/money';
+import { resolveDay } from './dates';
+import { type Match, matchByName } from './match';
+import { type ArgsOf, toolArgs, type ToolName } from './tools';
+
+export type ActionData =
+  | { type: 'skip_daily_item' | 'unskip_daily_item'; date: string; itemId: string; name: string }
+  | { type: 'add_extra'; date: string; name: string; amount: number }
+  | { type: 'add_plan_item'; itemType: 'monthly' | 'weekly' | 'daily'; name: string; amount: number }
+  | { type: 'remove_plan_item'; itemId: string; name: string }
+  | { type: 'confirm_day'; date: string }
+  | { type: 'add_goal'; name: string; target: number; startSaved: number }
+  | { type: 'split_month_end'; month: string; amount: number; splits: { goalId: string; amount: number }[] }
+  | { type: 'set_salary'; salary: number };
+
+// Either a card to confirm, or a short question / explanation for the user
+export type Proposal = { data: ActionData; summary: string } | { ask: string };
+
+const BAD_DATE = 'I can only use today or a past day. Which day do you mean?';
+
+function pick<T extends { name: string }>(match: Match<T>, query: string, list: T[]): T | { ask: string } {
+  if ('found' in match) return match.found;
+  if ('many' in match) return { ask: `Which one do you mean: ${match.many.map((i) => i.name).join(' or ')}?` };
+  const names = list.map((i) => i.name).join(', ');
+  return { ask: names ? `I could not find "${query}". I can see: ${names}. Which one?` : `I could not find "${query}".` };
+}
+
+const onDay = (date: string, today: string) => (date === today ? 'today' : `on ${date}`);
+
+export async function propose(userId: string, tool: ToolName, raw: unknown): Promise<Proposal> {
+  const parsed = toolArgs[tool].safeParse(raw ?? {});
+  if (!parsed.success) return { ask: 'I did not get all the details. Please say the name and the amount again.' };
+  const today = dateKeyIn(await getTimeZone(userId));
+
+  switch (tool) {
+    case 'skip_daily_item':
+    case 'unskip_daily_item': {
+      const args = parsed.data as ArgsOf<'skip_daily_item'>;
+      const date = resolveDay(args.date, today);
+      if (!date) return { ask: BAD_DATE };
+      const skipping = tool === 'skip_daily_item';
+      const list = (await getDay(userId, date)).items.filter((i) => i.kind === 'daily' && i.skipped !== skipping);
+      const item = pick(matchByName(args.itemName, list), args.itemName, list);
+      if ('ask' in item) return item;
+      return {
+        data: { type: tool, date, itemId: item.itemId, name: item.name },
+        summary: `Mark ${item.name} (${rs(item.amount)}) as ${skipping ? 'NOT bought' : 'bought'} ${onDay(date, today)}?`,
+      };
+    }
+    case 'add_extra': {
+      const args = parsed.data as ArgsOf<'add_extra'>;
+      const date = resolveDay(args.date, today);
+      if (!date) return { ask: BAD_DATE };
+      return {
+        data: { type: tool, date, name: args.name, amount: args.amount },
+        summary: `Add an extra expense ${onDay(date, today)}: ${args.name}, ${rs(args.amount)}?`,
+      };
+    }
+    case 'add_plan_item': {
+      const args = parsed.data as ArgsOf<'add_plan_item'>;
+      return {
+        data: { type: tool, itemType: args.type, name: args.name, amount: args.amount },
+        summary: `Add ${args.name}, ${rs(args.amount)}, to your ${args.type} plan?`,
+      };
+    }
+    case 'remove_plan_item': {
+      const args = parsed.data as ArgsOf<'remove_plan_item'>;
+      const list = await listItems(userId);
+      const item = pick(matchByName(args.itemName, list), args.itemName, list);
+      if ('ask' in item) return item;
+      return {
+        data: { type: tool, itemId: item.id, name: item.name },
+        summary: `Remove ${item.name} (${item.type}, ${rs(item.amount)}) from your plan?`,
+      };
+    }
+    case 'confirm_day': {
+      const date = resolveDay((parsed.data as ArgsOf<'confirm_day'>).date, today);
+      if (!date) return { ask: BAD_DATE };
+      const day = await getDay(userId, date);
+      return {
+        data: { type: tool, date },
+        summary: `Is everything ${onDay(date, today)} correct? Total ${rs(day.total)}.`,
+      };
+    }
+    case 'add_goal': {
+      const args = parsed.data as ArgsOf<'add_goal'>;
+      const startSaved = args.alreadySaved ?? 0;
+      return {
+        data: { type: tool, name: args.name, target: args.target, startSaved },
+        summary: `New goal: ${args.name}, target ${rs(args.target)}${startSaved ? `, already saved ${rs(startSaved)}` : ''}?`,
+      };
+    }
+    case 'split_month_end':
+      return proposeSplit(userId, today.slice(0, 7), parsed.data as ArgsOf<'split_month_end'>);
+    case 'set_salary': {
+      const { amount } = parsed.data as ArgsOf<'set_salary'>;
+      return { data: { type: tool, salary: amount }, summary: `Change your monthly salary to ${rs(amount)}?` };
+    }
+    default:
+      return { ask: 'Sorry, I cannot do that.' };
+  }
+}
+
+async function proposeSplit(userId: string, month: string, args: ArgsOf<'split_month_end'>): Promise<Proposal> {
+  const status = await closeStatus(userId, month);
+  if (status.closed) return { ask: 'This month is already closed. You can undo it on the Goals tab.' };
+  if (!status.canClose) return { ask: 'You can save into goals from the 28th to the last day of the month.' };
+
+  const goals = (await listGoals(userId)).goals.filter((g) => g.status === 'active');
+  const chosen: { goal: (typeof goals)[number]; amount?: number }[] = [];
+  for (const split of args.splits) {
+    const goal = pick(matchByName(split.goalName, goals), split.goalName, goals);
+    if ('ask' in goal) return goal;
+    if (chosen.some((c) => c.goal.id === goal.id)) return { ask: `${goal.name} is listed twice. How should I split it?` };
+    chosen.push({ goal, amount: split.amount });
+  }
+
+  // Goals without an amount share what is left
+  const open = chosen.filter((c) => c.amount === undefined);
+  const rest = args.amount - chosen.reduce((sum, c) => sum + (c.amount ?? 0), 0);
+  const shares = splitEqually(Math.max(0, rest), open.map((c) => c.goal));
+  const splits = chosen.map((c) => ({ goal: c.goal, amount: c.amount ?? shares.get(c.goal.id)! }));
+
+  const tooMuch = splits.find((s) => s.amount > s.goal.remaining);
+  if (tooMuch) return { ask: `${tooMuch.goal.name} only needs ${rs(tooMuch.goal.remaining)}. How should I split it?` };
+  if (splits.reduce((sum, s) => sum + s.amount, 0) !== args.amount) {
+    return { ask: `The goal amounts do not add up to ${rs(args.amount)}. How should I split it?` };
+  }
+  const used = splits.filter((s) => s.amount > 0);
+  return {
+    data: { type: 'split_month_end', month, amount: args.amount, splits: used.map((s) => ({ goalId: s.goal.id, amount: s.amount })) },
+    summary: `Save ${rs(args.amount)} this month?\n${used.map((s) => `• ${s.goal.name}: ${rs(s.amount)}`).join('\n')}`,
+  };
+}
+
+// Runs a confirmed action. Returns what the bot says.
+export async function execute(userId: string, data: ActionData): Promise<string> {
+  switch (data.type) {
+    case 'skip_daily_item':
+      await skipItem(userId, data.date, data.itemId);
+      return `Done. ${data.name} is marked as not bought.`;
+    case 'unskip_daily_item':
+      await unskipItem(userId, data.date, data.itemId);
+      return `Done. ${data.name} is marked as bought.`;
+    case 'add_extra':
+      await addExtra(userId, data.date, { name: data.name, amount: data.amount });
+      return 'Saved.';
+    case 'add_plan_item':
+      await createItem(userId, { type: data.itemType, name: data.name, amount: data.amount, isCustom: true });
+      return 'Added to your plan.';
+    case 'remove_plan_item':
+      await deleteItem(userId, data.itemId);
+      return `${data.name} is removed from your plan.`;
+    case 'confirm_day':
+      await confirmDay(userId, data.date);
+      return 'Thank you! The day is saved.';
+    case 'add_goal':
+      await createGoal(userId, { name: data.name, target: data.target, startSaved: data.startSaved });
+      return `Goal added: ${data.name}.`;
+    case 'set_salary':
+      await updateProfile(userId, { salary: data.salary });
+      return `Your salary is now ${rs(data.salary)}.`;
+    case 'split_month_end': {
+      const result = await closeMonth(userId, data.month, data.amount, data.splits);
+      const lines = result.goals.map((g) => `• ${g.name}: now ${g.percent}%${g.reached ? '. Goal reached!' : ''}`);
+      const reward = result.rewardUnlocked
+        ? `\nYour family reward is unlocked: ${(await User.findById(userId))?.reward.name}! See the Rewards tab.`
+        : '';
+      return `Mashallah! ${rs(data.amount)} saved this month.\n${lines.join('\n')}${reward}`;
+    }
+  }
+}
