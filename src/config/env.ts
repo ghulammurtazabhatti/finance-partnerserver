@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+// An empty line in .env ("NAME=") means: use the default
+const withDefault = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema);
+
 export const envSchema = z
   .object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -14,6 +17,15 @@ export const envSchema = z
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+    // AI chat (Google Gemini). Without a key the app uses its simple rules.
+    GEMINI_API_KEY: z.string().default(''),
+    GEMINI_MODEL: withDefault(z.string().default('gemini-3.5-flash-lite')),
+    AI_ENABLED: withDefault(
+      z
+        .enum(['true', 'false'])
+        .default('true')
+        .transform((v) => v === 'true'),
+    ),
   })
   .refine((v) => !(v.NODE_ENV === 'production' && v.ALLOW_MONTH_END_ANY_DAY), {
     path: ['ALLOW_MONTH_END_ANY_DAY'],
