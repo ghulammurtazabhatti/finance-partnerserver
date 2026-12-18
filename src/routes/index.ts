@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import { authRouter } from './auth.routes';
 import { daysRouter } from './days.routes';
+import { goalsRouter } from './goals.routes';
 import { healthRouter } from './health.routes';
 import { itemsRouter } from './items.routes';
 import { meRouter } from './me.routes';
@@ -17,3 +18,4 @@ apiRouter.use('/items', itemsRouter);
 apiRouter.use('/plan', planRouter);
 apiRouter.use('/days', daysRouter);
 apiRouter.use('/months', monthsRouter);
+apiRouter.use('/goals', goalsRouter);

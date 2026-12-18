@@ -13,7 +13,7 @@ export const app = express();
 app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGIN === '*' ? true : env.CORS_ORIGIN.split(',') }));
 app.use(express.json());
-app.use('/api', rateLimit({ windowMs: 60_000, limit: 120 }));
+app.use('/api', rateLimit({ windowMs: 60_000, limit: 120, skip: () => env.NODE_ENV === 'test' }));
 
 app.use('/api', apiRouter);
 
