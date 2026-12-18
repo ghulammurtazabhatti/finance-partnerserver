@@ -65,3 +65,26 @@ export async function generateFromAudio(system: string, audio: Buffer, mimeType:
     outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
   };
 }
+
+export const PHOTO_TIMEOUT_MS = 30_000;
+
+// Reads a picture and answers as JSON. The picture is sent inside the request and is not stored by us.
+export async function generateFromImage(system: string, image: Buffer, mimeType: string, schema: object) {
+  client ??= new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+  const response = await client.models.generateContent({
+    model: env.GEMINI_MODEL,
+    contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: image.toString('base64') } }] }],
+    config: {
+      systemInstruction: system,
+      responseMimeType: 'application/json',
+      responseJsonSchema: schema,
+      abortSignal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
+      httpOptions: { timeout: PHOTO_TIMEOUT_MS },
+    },
+  });
+  return {
+    text: (response.candidates?.[0]?.content?.parts ?? []).map((p) => (p.thought ? '' : (p.text ?? ''))).join('').trim(),
+    promptTokens: response.usageMetadata?.promptTokenCount ?? 0,
+    outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+  };
+}

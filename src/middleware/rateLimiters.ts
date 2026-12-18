@@ -36,3 +36,14 @@ export const voiceLimiter = rateLimit({
   legacyHeaders: false,
   message: { ok: false, error: 'Too many voice messages. Please type for a while.' },
 });
+
+export const PHOTOS_PER_HOUR = 20;
+
+export const photoLimiter = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: PHOTOS_PER_HOUR,
+  keyGenerator: (req) => getUserId(req),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { ok: false, error: 'Too many photos. Please type for a while.' },
+});

@@ -7,7 +7,7 @@ import { getPlanSummary } from '../services/planService';
 import { ApiError } from '../utils/ApiError';
 import { logger } from '../utils/logger';
 import { rs } from '../utils/money';
-import { execute, propose } from './actions';
+import { type ActionData, execute, type Edits, propose, withEdits } from './actions';
 import { buildContext } from './context';
 import { aiAvailable, AI_TIMEOUT_MS, generate, type GenerateInput } from './geminiClient';
 import { agentInstructions } from './instructions';
@@ -85,6 +85,15 @@ async function think(userId: string, message: string): Promise<Answer> {
   return { reply: first.text };
 }
 
+export const saveAction = (userId: string, data: ActionData, summary: string) =>
+  PendingAction.create({
+    userId,
+    type: data.type,
+    data,
+    summary,
+    expiresAt: new Date(Date.now() + ACTION_MINUTES * 60_000),
+  });
+
 export async function chat(userId: string, message: string, { voice = false } = {}): Promise<ChatReply> {
   // A new message makes an older, unanswered card invalid
   await PendingAction.updateMany({ userId, status: 'pending' }, { status: 'cancelled' });
@@ -103,13 +112,7 @@ export async function chat(userId: string, message: string, { voice = false } = 
   const { proposal, ...reply } = answer;
   const action =
     proposal && 'data' in proposal
-      ? await PendingAction.create({
-          userId,
-          type: proposal.data.type,
-          data: proposal.data,
-          summary: proposal.summary,
-          expiresAt: new Date(Date.now() + ACTION_MINUTES * 60_000),
-        })
+      ? await saveAction(userId, proposal.data, proposal.summary)
       : null;
 
   await ChatMessage.create({ userId, role: 'user', text: message, voice });
@@ -133,9 +136,12 @@ async function take(userId: string, id: string, status: 'done' | 'cancelled') {
   throw new ApiError(410, 'This card is too old. Please say it again.');
 }
 
-export async function confirmAction(userId: string, id: string) {
+export async function confirmAction(userId: string, id: string, edits: Edits = {}) {
+  // Changed values are checked before the card is used up, so a mistake can be corrected
+  const waiting = isValidObjectId(id) ? await PendingAction.findOne({ _id: id, userId, status: 'pending' }) : null;
+  const changed = waiting && (await withEdits(userId, waiting.data, edits));
   const action = await take(userId, id, 'done');
-  let reply = await execute(userId, action.data);
+  let reply = await execute(userId, changed ?? action.data);
   const summary = await getPlanSummary(userId);
   if (!['add_goal', 'split_month_end'].includes(action.type)) {
     reply += ` Your expected saving is now ${rs(summary.expectedSaving)}.`;

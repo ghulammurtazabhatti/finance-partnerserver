@@ -5,12 +5,13 @@ import { getDay, addExtra, confirmDay, skipItem, unskipItem } from '../services/
 import { createGoal, listGoals } from '../services/goalService';
 import { addEntry, createSource, listSources } from '../services/incomeService';
 import { BUSINESS } from '../services/incomeSetup';
-import { createItem, deleteItem, listItems } from '../services/itemService';
+import { createItem, deleteItem, listItems, updateItem } from '../services/itemService';
 import { closeMonth, closeStatus } from '../services/monthCloseService';
 import { updateProfile } from '../services/profileService';
 import { splitEqually } from '../services/splitEqually';
 import { getTimeZone } from '../services/userService';
-import { dateKeyIn } from '../utils/dates';
+import { ApiError } from '../utils/ApiError';
+import { dateKeyIn, daysInMonth } from '../utils/dates';
 import { rs } from '../utils/money';
 import { resolveDay } from './dates';
 import { type Match, matchByName } from './match';
@@ -26,7 +27,8 @@ export type ActionData =
   | { type: 'split_month_end'; month: string; amount: number; splits: { goalId: string; amount: number }[] }
   | { type: 'set_salary'; salary: number }
   | { type: 'add_side_income'; date: string; sourceId: string; name: string; amount: number; note?: string }
-  | { type: 'add_income_source'; name: string; kind: 'fixed' | 'side'; amount: number };
+  | { type: 'add_income_source'; name: string; kind: 'fixed' | 'side'; amount: number }
+  | { type: 'update_bill'; itemId: string | null; name: string; amount: number; dueDay: number | null }; // from a photo
 
 // Either a card to confirm, or a short question / explanation for the user
 export type Proposal = { data: ActionData; summary: string } | { ask: string };
@@ -187,6 +189,47 @@ async function proposeSplit(userId: string, month: string, args: ArgsOf<'split_m
   };
 }
 
+// What the user changed on a photo card
+export type Edits = { name?: string; amount?: number; date?: string };
+
+export async function withEdits(userId: string, data: ActionData, edits: Edits): Promise<ActionData> {
+  if (!Object.keys(edits).length) return data;
+  const { name = undefined, amount = undefined, date } = edits;
+  if (data.type === 'add_extra') {
+    if (date && date > dateKeyIn(await getTimeZone(userId))) throw ApiError.badRequest('This day has not come yet');
+    return { ...data, name: name ?? data.name, amount: amount ?? data.amount, date: date ?? data.date };
+  }
+  if (data.type === 'update_bill') {
+    // The bill keeps its plan name. A new item can be renamed.
+    return {
+      ...data,
+      name: data.itemId ? data.name : (name ?? data.name),
+      amount: amount ?? data.amount,
+      dueDay: date ? Number(date.slice(8, 10)) : data.dueDay,
+    };
+  }
+  throw ApiError.badRequest('This card cannot be changed');
+}
+
+// A new due day is used only if it does not move this month's bill: a day that has passed
+// would be counted again, and a day before today would not be counted at all.
+async function updateBill(userId: string, data: Extract<ActionData, { type: 'update_bill' }>): Promise<string> {
+  const { itemId, name, amount, dueDay } = data;
+  if (!itemId) {
+    await createItem(userId, { type: 'monthly', name, amount, dueDay: dueDay ?? undefined, isCustom: true });
+    return `${name} is added to your plan.`;
+  }
+  const item = (await listItems(userId)).find((i) => i.id === itemId);
+  if (!item) throw ApiError.notFound('This item is not in your plan any more');
+  const today = dateKeyIn(await getTimeZone(userId));
+  const todayDay = Number(today.slice(8, 10));
+  const oldDay = Math.min(item.dueDay ?? 1, daysInMonth(today.slice(0, 7)));
+  const move = !!dueDay && dueDay !== oldDay && oldDay > todayDay && dueDay >= todayDay;
+  await updateItem(userId, itemId, { amount, ...(move && { dueDay }) });
+  const kept = dueDay && !move && dueDay !== oldDay ? ` It stays on day ${oldDay} in your plan.` : '';
+  return `${name} is now ${rs(amount)} in your monthly plan.${kept}`;
+}
+
 // Runs a confirmed action. Returns what the bot says.
 export async function execute(userId: string, data: ActionData): Promise<string> {
   switch (data.type) {
@@ -211,6 +254,8 @@ export async function execute(userId: string, data: ActionData): Promise<string>
     case 'add_goal':
       await createGoal(userId, { name: data.name, target: data.target, startSaved: data.startSaved });
       return `Goal added: ${data.name}.`;
+    case 'update_bill':
+      return updateBill(userId, data);
     case 'set_salary':
       await updateProfile(userId, { salary: data.salary });
       return `Your salary is now ${rs(data.salary)}.`;

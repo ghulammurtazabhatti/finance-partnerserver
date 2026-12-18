@@ -16,3 +16,4 @@ function instructionFile(name: string) {
 
 export const agentInstructions = instructionFile('agent.md');
 export const transcribeInstructions = instructionFile('transcribe.md');
+export const receiptInstructions = instructionFile('receipt.md');

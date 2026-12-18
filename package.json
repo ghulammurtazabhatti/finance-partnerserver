@@ -9,6 +9,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "ai:try-photo": "tsx src/ai/tryPhoto.ts",
     "migrate:income": "tsx src/scripts/migrateIncome.ts",
     "ai:try": "tsx src/ai/try.ts",
     "ai:try-voice": "tsx src/ai/tryVoice.ts"
