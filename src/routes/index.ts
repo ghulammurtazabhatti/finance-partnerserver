@@ -4,6 +4,7 @@ import { authRouter } from './auth.routes';
 import { chatRouter } from './chat.routes';
 import { daysRouter } from './days.routes';
 import { goalsRouter } from './goals.routes';
+import { PRIVACY } from '../content/privacy';
 import { healthRouter } from './health.routes';
 import { incomeRouter } from './income.routes';
 import { itemsRouter } from './items.routes';
@@ -25,3 +26,6 @@ apiRouter.use('/goals', goalsRouter);
 apiRouter.use('/rewards', rewardsRouter);
 apiRouter.use('/chat', chatRouter);
 apiRouter.use('/income', incomeRouter);
+apiRouter.get('/privacy', (_req, res) => {
+  res.json({ sections: PRIVACY });
+});

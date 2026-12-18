@@ -10,3 +10,5 @@ export const updateProfileSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Send at least one field');
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const deleteAccountSchema = z.object({ password: z.string().min(1, 'Write your password').max(200) });
