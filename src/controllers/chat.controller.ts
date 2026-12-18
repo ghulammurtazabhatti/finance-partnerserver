@@ -1,11 +1,23 @@
 import type { Request, Response } from 'express';
 
 import * as agent from '../ai/agentService';
+import { voiceMessage } from '../ai/voiceService';
 import { getUserId } from '../middleware/auth';
 import { historyQuerySchema } from '../validators/chat.validator';
 
 export async function send(req: Request, res: Response) {
   res.json(await agent.chat(getUserId(req), req.body.message));
+}
+
+export async function voice(req: Request, res: Response) {
+  const file = req.file!; // checked by audioUpload
+  res.json(
+    await voiceMessage(getUserId(req), {
+      audio: file.buffer,
+      mimeType: file.mimetype,
+      transcribeOnly: req.body?.transcribeOnly === 'true',
+    }),
+  );
 }
 
 export async function confirm(req: Request, res: Response) {

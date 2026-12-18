@@ -25,3 +25,14 @@ export const chatLimiter = rateLimit({
     res.json({ reply: '', fallback: true });
   },
 });
+
+export const VOICE_MESSAGES_PER_HOUR = 20;
+
+export const voiceLimiter = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: VOICE_MESSAGES_PER_HOUR,
+  keyGenerator: (req) => getUserId(req),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { ok: false, error: 'Too many voice messages. Please type for a while.' },
+});

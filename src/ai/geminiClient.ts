@@ -46,3 +46,22 @@ export async function generate({ system, contents, tools, signal }: GenerateInpu
     outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
   };
 }
+
+// Speech to text. The audio is sent inside the request and is not stored by us.
+export async function generateFromAudio(system: string, audio: Buffer, mimeType: string) {
+  client ??= new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+  const response = await client.models.generateContent({
+    model: env.GEMINI_MODEL,
+    contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: audio.toString('base64') } }] }],
+    config: {
+      systemInstruction: system,
+      abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
+      httpOptions: { timeout: AI_TIMEOUT_MS },
+    },
+  });
+  return {
+    text: (response.candidates?.[0]?.content?.parts ?? []).map((p) => (p.thought ? '' : (p.text ?? ''))).join('').trim(),
+    promptTokens: response.usageMetadata?.promptTokenCount ?? 0,
+    outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+  };
+}

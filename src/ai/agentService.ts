@@ -85,7 +85,7 @@ async function think(userId: string, message: string): Promise<Answer> {
   return { reply: first.text };
 }
 
-export async function chat(userId: string, message: string): Promise<ChatReply> {
+export async function chat(userId: string, message: string, { voice = false } = {}): Promise<ChatReply> {
   // A new message makes an older, unanswered card invalid
   await PendingAction.updateMany({ userId, status: 'pending' }, { status: 'cancelled' });
   if (!aiAvailable()) return { reply: '', fallback: true };
@@ -112,7 +112,7 @@ export async function chat(userId: string, message: string): Promise<ChatReply> 
         })
       : null;
 
-  await ChatMessage.create({ userId, role: 'user', text: message });
+  await ChatMessage.create({ userId, role: 'user', text: message, voice });
   const said = [reply.reply, action?.summary].filter(Boolean).join('\n');
   if (said) await ChatMessage.create({ userId, role: 'bot', text: said, actionId: action?._id });
 
@@ -154,6 +154,8 @@ export async function cancelAction(userId: string, id: string) {
 export async function getHistory(userId: string, limit: number) {
   const rows = await ChatMessage.find({ userId }).sort({ _id: -1 }).limit(limit).lean();
   return {
-    messages: rows.reverse().map((m) => ({ id: String(m._id), role: m.role, text: m.text, createdAt: m.createdAt })),
+    messages: rows
+      .reverse()
+      .map((m) => ({ id: String(m._id), role: m.role, text: m.text, voice: !!m.voice, createdAt: m.createdAt })),
   };
 }
