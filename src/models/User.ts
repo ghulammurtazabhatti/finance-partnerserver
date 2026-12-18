@@ -13,6 +13,7 @@ export interface IUser {
   salary: number; // whole rupees
   timezone: string;
   onboardingDone: boolean;
+  monthlySavingGoal: number; // whole rupees
   createdAt: Date;
   updatedAt: Date;
 }
@@ -26,6 +27,7 @@ const userSchema = new Schema<IUser>(
     salary: { type: Number, default: 0, min: 0, validate: Number.isInteger },
     timezone: { type: String, default: () => env.DEFAULT_TIME_ZONE },
     onboardingDone: { type: Boolean, default: false },
+    monthlySavingGoal: { type: Number, default: 10000, min: 1, validate: Number.isInteger },
   },
   { timestamps: true },
 );
