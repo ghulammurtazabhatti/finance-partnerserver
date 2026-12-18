@@ -7,6 +7,7 @@ export interface IDayLog {
   skipped: Types.ObjectId[]; // daily items that were not bought
   extras: { _id: Types.ObjectId; name: string; amount: number }[];
   confirmed: boolean;
+  noIncome: Types.ObjectId[]; // side sources answered with "Nothing today"
 }
 
 const extraSchema = new Schema({
@@ -21,6 +22,7 @@ const dayLogSchema = new Schema<IDayLog>(
     skipped: [{ type: Schema.Types.ObjectId, ref: 'ExpenseItem' }],
     extras: [extraSchema],
     confirmed: { type: Boolean, default: false },
+    noIncome: [{ type: Schema.Types.ObjectId, ref: 'IncomeSource' }],
   },
   { timestamps: true },
 );

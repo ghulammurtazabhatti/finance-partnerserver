@@ -1,19 +1,25 @@
 import { ExpenseItem, type ItemType } from '../models/ExpenseItem';
 import { dateKeyIn } from '../utils/dates';
 import { getMonth } from './dayService';
+import { fixedIncome, sideIncomeAvg3, sideIncomeThisMonth } from './incomeService';
 import { CURRENT } from './itemService';
 import { getUserOrFail } from './userService';
 
 // Plan rules (all money is whole rupees):
 //   weekly x 4 and daily x 30 give the amount for one month.
-//   expectedSaving = salary - (planTotal - notBoughtThisMonth + extrasThisMonth), can be negative.
+//   expectedSaving = fixedIncome + sideIncomeThisMonth
+//                    - (planTotal - notBoughtThisMonth + extrasThisMonth), can be negative.
+//   sideIncomeAvg3 is only information: side income is never guessed.
 export const WEEKS_PER_MONTH = 4;
 export const DAYS_PER_MONTH = 30;
 
 export type PlanItem = { type: ItemType; amount: number; active: boolean };
 
 export type PlanSummary = {
-  salary: number;
+  fixedIncome: number;
+  sideIncomeThisMonth: number;
+  incomeThisMonth: number; // fixed + side so far
+  sideIncomeAvg3: number;
   monthlyTotal: number;
   weeklyTotal: number;
   weeklyForMonth: number;
@@ -34,7 +40,12 @@ function totalOf(items: PlanItem[], type: ItemType): number {
 }
 
 // Pure function: no database. Easy to test.
-export function buildSummary(salary: number, items: PlanItem[], month = NOTHING_YET): PlanSummary {
+export function buildSummary(
+  fixedIncome: number,
+  items: PlanItem[],
+  month = NOTHING_YET,
+  side = { thisMonth: 0, avg3: 0 },
+): PlanSummary {
   const monthlyTotal = totalOf(items, 'monthly');
   const weeklyTotal = totalOf(items, 'weekly');
   const dailyTotal = totalOf(items, 'daily');
@@ -42,7 +53,10 @@ export function buildSummary(salary: number, items: PlanItem[], month = NOTHING_
   const dailyForMonth = dailyTotal * DAYS_PER_MONTH;
   const planTotal = monthlyTotal + weeklyForMonth + dailyForMonth;
   return {
-    salary,
+    fixedIncome,
+    sideIncomeThisMonth: side.thisMonth,
+    incomeThisMonth: fixedIncome + side.thisMonth,
+    sideIncomeAvg3: side.avg3,
     monthlyTotal,
     weeklyTotal,
     weeklyForMonth,
@@ -52,13 +66,19 @@ export function buildSummary(salary: number, items: PlanItem[], month = NOTHING_
     spentSoFar: month.spent,
     notBoughtThisMonth: month.notBoughtSaved,
     extrasThisMonth: month.extraTotal,
-    expectedSaving: salary - (planTotal - month.notBoughtSaved + month.extraTotal),
+    expectedSaving: fixedIncome + side.thisMonth - (planTotal - month.notBoughtSaved + month.extraTotal),
   };
 }
 
 export async function getPlanSummary(userId: string): Promise<PlanSummary> {
   const user = await getUserOrFail(userId);
   const items = await ExpenseItem.find({ userId, ...CURRENT }).select('type amount active').lean();
-  const month = await getMonth(userId, dateKeyIn(user.timezone).slice(0, 7));
-  return buildSummary(user.salary, items, month);
+  const current = dateKeyIn(user.timezone).slice(0, 7);
+  const [month, fixed, thisMonth, avg3] = await Promise.all([
+    getMonth(userId, current),
+    fixedIncome(userId),
+    sideIncomeThisMonth(userId, current),
+    sideIncomeAvg3(userId, current),
+  ]);
+  return buildSummary(fixed, items, month, { thisMonth, avg3 });
 }

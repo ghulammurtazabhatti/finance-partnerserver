@@ -37,7 +37,10 @@ describe('profile, items and plan', () => {
     expect(list.body.items).toHaveLength(3);
     const sum = await request(app).get('/api/plan/summary').set(auth);
     expect(sum.body).toEqual({
-      salary: 100000,
+      fixedIncome: 100000,
+      sideIncomeThisMonth: 0,
+      incomeThisMonth: 100000,
+      sideIncomeAvg3: 0,
       monthlyTotal: 30000,
       weeklyTotal: 2000,
       weeklyForMonth: 8000,

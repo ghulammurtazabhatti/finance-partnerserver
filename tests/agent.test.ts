@@ -70,7 +70,7 @@ describe('each tool proposes, and confirm runs the service', () => {
       expect((await get(a, '/goals')).body.goals).toHaveLength(3);
     }],
     ['set_salary', { amount: 150000 }, 'Rs 150,000', async (a) => {
-      expect((await get(a, '/plan/summary')).body.salary).toBe(150000);
+      expect((await get(a, '/plan/summary')).body.fixedIncome).toBe(150000);
     }],
   ];
 

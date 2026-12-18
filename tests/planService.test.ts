@@ -21,7 +21,7 @@ describe('buildSummary', () => {
     expect(s.dailyForMonth).toBe(20_700);
     expect(s.planTotal).toBe(62_700);
     expect(s.expectedSaving).toBe(37_300);
-    expect(s.salary).toBe(100_000);
+    expect(s.fixedIncome).toBe(100_000);
   });
 
   it('ignores items that are not active', () => {

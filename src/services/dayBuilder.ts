@@ -26,6 +26,9 @@ export type Day = {
   skippedTotal: number;
   extraTotal: number;
   confirmed: boolean;
+  // Money earned on this day. Not part of "total", which is spending.
+  incomes: { id: string; sourceName: string; amount: number }[];
+  incomeTotal: number;
 };
 
 const KIND_ORDER: Record<ItemType, number> = { monthly: 0, weekly: 1, daily: 2 };
@@ -40,7 +43,13 @@ function fallsOn(item: DayItemSource, date: string): boolean {
 
 const sum = (list: { amount: number }[]) => list.reduce((total, x) => total + x.amount, 0);
 
-export function buildDay(date: string, sources: DayItemSource[], changes: DayChanges | null, timeZone: string): Day {
+export function buildDay(
+  date: string,
+  sources: DayItemSource[],
+  changes: DayChanges | null,
+  timeZone: string,
+  incomes: Day['incomes'] = [],
+): Day {
   const skippedIds = new Set((changes?.skipped ?? []).map(String));
   const items = sources
     .filter((i) => isActiveOn(i, date, timeZone) && fallsOn(i, date))
@@ -62,5 +71,7 @@ export function buildDay(date: string, sources: DayItemSource[], changes: DayCha
     skippedTotal: sum(items.filter((i) => i.skipped)),
     extraTotal,
     confirmed: changes?.confirmed ?? false,
+    incomes,
+    incomeTotal: sum(incomes),
   };
 }

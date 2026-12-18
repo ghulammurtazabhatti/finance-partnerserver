@@ -2,7 +2,7 @@ import { User } from '../models/User';
 import { ApiError } from '../utils/ApiError';
 
 export async function getUserOrFail(userId: string) {
-  const user = await User.findById(userId).select('salary timezone');
+  const user = await User.findById(userId).select('timezone');
   if (!user) throw ApiError.unauthorized('Account not found');
   return user;
 }

@@ -6,6 +6,7 @@ import { ExpenseItem } from '../models/ExpenseItem';
 import { ApiError } from '../utils/ApiError';
 import { dateKeyIn, daysInMonth } from '../utils/dates';
 import { buildDay, type Day } from './dayBuilder';
+import { askIncomeOn, listEntries } from './incomeService';
 import { isActiveOn } from './itemHistory';
 import { getTimeZone } from './userService';
 
@@ -15,6 +16,7 @@ export type Month = {
   spent: number;
   notBoughtSaved: number;
   extraTotal: number;
+  incomeTotal: number;
 };
 
 // "today" or a date that is not in the future, in the user's time zone
@@ -26,15 +28,22 @@ async function resolveDate(userId: string, value: string) {
   return { date, today, timeZone };
 }
 
-async function loadDay(userId: string, date: string, timeZone: string): Promise<Day> {
-  const [items, log] = await Promise.all([
+type DayWithAsk = Day & { askIncome: { sourceId: string; name: string }[] };
+
+const incomesOn = (entries: Awaited<ReturnType<typeof listEntries>>['entries'], date: string) =>
+  entries.filter((e) => e.date === date).map((e) => ({ id: e.id, sourceName: e.sourceName, amount: e.amount }));
+
+async function loadDay(userId: string, date: string, timeZone: string): Promise<DayWithAsk> {
+  const [items, log, income, askIncome] = await Promise.all([
     ExpenseItem.find({ userId }).sort({ _id: 1 }).lean(),
     DayLog.findOne({ userId, date }).lean(),
+    listEntries(userId, date.slice(0, 7)),
+    askIncomeOn(userId, date),
   ]);
-  return buildDay(date, items, log, timeZone);
+  return { ...buildDay(date, items, log, timeZone, incomesOn(income.entries, date)), askIncome };
 }
 
-export async function getDay(userId: string, value: string): Promise<Day> {
+export async function getDay(userId: string, value: string): Promise<DayWithAsk> {
   const { date, timeZone } = await resolveDate(userId, value);
   return loadDay(userId, date, timeZone);
 }
@@ -45,16 +54,17 @@ export async function getMonth(userId: string, month: string): Promise<Month> {
   if (month > today.slice(0, 7)) throw ApiError.badRequest('This month has not come yet');
   const lastDay = month === today.slice(0, 7) ? Number(today.slice(8, 10)) : daysInMonth(month);
 
-  const [items, logs] = await Promise.all([
+  const [items, logs, income] = await Promise.all([
     ExpenseItem.find({ userId }).sort({ _id: 1 }).lean(),
     DayLog.find({ userId, date: { $gte: `${month}-01`, $lte: `${month}-31` } }).lean(),
+    listEntries(userId, month),
   ]);
   const byDate = new Map(logs.map((log) => [log.date, log]));
 
   const days: Day[] = [];
   for (let d = lastDay; d >= 1; d--) {
     const date = `${month}-${String(d).padStart(2, '0')}`;
-    days.push(buildDay(date, items, byDate.get(date) ?? null, timeZone));
+    days.push(buildDay(date, items, byDate.get(date) ?? null, timeZone, incomesOn(income.entries, date)));
   }
   return {
     month,
@@ -62,6 +72,7 @@ export async function getMonth(userId: string, month: string): Promise<Month> {
     spent: days.reduce((sum, d) => sum + d.total, 0),
     notBoughtSaved: days.reduce((sum, d) => sum + d.skippedTotal, 0),
     extraTotal: days.reduce((sum, d) => sum + d.extraTotal, 0),
+    incomeTotal: income.total,
   };
 }
 

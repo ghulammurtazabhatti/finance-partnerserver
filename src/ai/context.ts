@@ -26,7 +26,7 @@ export async function buildContext(userId: string) {
     firstName: user!.name.trim().split(/\s+/)[0],
     today,
     weekday: WEEKDAYS[weekdayOf(today)],
-    salary: rs(summary.salary),
+    salary: rs(summary.fixedIncome),
     thisMonth: {
       plannedSpending: rs(summary.planTotal),
       spentSoFar: rs(summary.spentSoFar),
