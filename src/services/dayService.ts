@@ -8,6 +8,7 @@ import { dateKeyIn, daysInMonth } from '../utils/dates';
 import { buildDay, type Day } from './dayBuilder';
 import { askIncomeOn, listEntries } from './incomeService';
 import { isActiveOn } from './itemHistory';
+import { forgetMonth } from './savingsCache';
 import { getTimeZone } from './userService';
 
 export type Month = {
@@ -79,6 +80,7 @@ export async function getMonth(userId: string, month: string): Promise<Month> {
 // A DayLog is created here, only when something changes
 async function changeLog(userId: string, date: string, update: object) {
   await DayLog.updateOne({ userId, date }, update, { upsert: true });
+  await forgetMonth(userId, date);
 }
 
 export async function skipItem(userId: string, value: string, itemId: string) {
@@ -96,6 +98,7 @@ export async function unskipItem(userId: string, value: string, itemId: string) 
   if (!isValidObjectId(itemId)) throw ApiError.notFound('Item not found');
   // No upsert: if nothing was skipped, nothing changes
   await DayLog.updateOne({ userId, date }, { $pull: { skipped: new Types.ObjectId(itemId) } });
+  await forgetMonth(userId, date);
   return loadDay(userId, date, timeZone);
 }
 
@@ -111,6 +114,7 @@ export async function removeExtra(userId: string, value: string, extraId: string
     ? await DayLog.updateOne({ userId, date, 'extras._id': extraId }, { $pull: { extras: { _id: extraId } } })
     : null;
   if (!result?.matchedCount) throw ApiError.notFound('Extra not found');
+  await forgetMonth(userId, date);
   return loadDay(userId, date, timeZone);
 }
 

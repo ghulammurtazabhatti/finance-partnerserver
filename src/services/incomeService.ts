@@ -7,6 +7,9 @@ import { IncomeEntry } from '../models/IncomeEntry';
 import { IncomeSource, type IncomeSourceDoc } from '../models/IncomeSource';
 import { ApiError } from '../utils/ApiError';
 import { dateKeyIn } from '../utils/dates';
+import { amountIn, changeAmount } from './incomeAmounts';
+import { SALARY } from './incomeSetup';
+import { forgetMonth } from './savingsCache';
 import { addMonths } from './streak';
 import { getTimeZone } from './userService';
 
@@ -18,6 +21,14 @@ const today = async (userId: string) => dateKeyIn(await getTimeZone(userId));
 
 export async function fixedIncome(userId: string): Promise<number> {
   return sum(await IncomeSource.find({ userId, kind: 'fixed', activeTo: null }).lean());
+}
+
+// Fixed income of one month (past or current). The salary entered at setup counts from the start.
+export async function fixedIncomeFor(userId: string, month: string): Promise<number> {
+  const sources = await IncomeSource.find({ userId, kind: 'fixed' }).lean();
+  return sources
+    .filter((s) => (s.name === SALARY || s.activeFrom.slice(0, 7) <= month) && (!s.activeTo || s.activeTo.slice(0, 7) > month))
+    .reduce((total, s) => total + amountIn(s, month), 0);
 }
 
 export async function sideIncomeThisMonth(userId: string, month: string): Promise<number> {
@@ -86,7 +97,7 @@ export async function updateSource(userId: string, id: string, changes: Partial<
   if (changes.name !== undefined) source.name = changes.name;
   if (source.kind === 'fixed' && changes.amount !== undefined) {
     if (!changes.amount) throw ApiError.badRequest('Write the amount you get every month');
-    source.amount = changes.amount;
+    changeAmount(source, changes.amount, (await today(userId)).slice(0, 7));
   }
   if (source.kind === 'side' && changes.askNightly !== undefined) source.askNightly = changes.askNightly;
   await source.save();
@@ -96,8 +107,11 @@ export async function updateSource(userId: string, id: string, changes: Partial<
 // With entries it only stops (history stays). Without entries it is deleted.
 export async function removeSource(userId: string, id: string) {
   const source = await runningSource(userId, id);
-  if (await IncomeEntry.exists({ userId, sourceId: source._id })) {
-    source.activeTo = await today(userId);
+  const now = await today(userId);
+  // Older months must keep this income
+  const older = source.kind === 'fixed' && source.activeFrom.slice(0, 7) < now.slice(0, 7);
+  if (older || (await IncomeEntry.exists({ userId, sourceId: source._id }))) {
+    source.activeTo = now;
     await source.save();
     return { stopped: true };
   }
@@ -133,12 +147,14 @@ export async function addEntry(userId: string, input: EntryInput) {
   const date = input.date === 'today' ? now : input.date;
   if (date > now) throw ApiError.badRequest('This day has not come yet');
   const entry = await IncomeEntry.create({ ...input, date, userId });
+  await forgetMonth(userId, date);
   return (await withNames(userId, [entry]))[0];
 }
 
 export async function removeEntry(userId: string, id: string) {
-  const result = isValidObjectId(id) ? await IncomeEntry.deleteOne({ _id: id, userId }) : null;
-  if (!result?.deletedCount) throw ApiError.notFound('Entry not found');
+  const entry = isValidObjectId(id) ? await IncomeEntry.findOneAndDelete({ _id: id, userId }) : null;
+  if (!entry) throw ApiError.notFound('Entry not found');
+  await forgetMonth(userId, entry.date);
 }
 
 // Side sources the night check should still ask about on this day

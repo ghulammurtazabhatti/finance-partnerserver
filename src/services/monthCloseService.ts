@@ -101,6 +101,10 @@ export async function undoClose(userId: string, month: string) {
   if (await RewardClaim.exists({ userId, monthsUsed: month })) {
     throw ApiError.conflict('You already claimed a reward with this month, so it cannot be undone');
   }
+  const saved = new Map((await loadGoals(userId)).map((g) => [g.goal.id as string, g.saved]));
+  if (close.splits.some((s) => (saved.get(String(s.goalId)) ?? 0) < s.amount)) {
+    throw ApiError.conflict('You already used some of this money, so the month cannot be undone');
+  }
   await GoalDeposit.deleteMany({ userId, month });
   await close.deleteOne();
   await loadGoals(userId); // a "reached" goal can become "active" again

@@ -2,6 +2,7 @@
 import { IncomeSource } from '../models/IncomeSource';
 import { User } from '../models/User';
 import { dateKeyIn } from '../utils/dates';
+import { changeAmount } from './incomeAmounts';
 import { getTimeZone } from './userService';
 
 export const SALARY = 'Salary';
@@ -15,7 +16,7 @@ const markMigrated = (userId: string) => User.updateOne({ _id: userId }, { incom
 export async function setSalary(userId: string, amount: number) {
   const salary = await IncomeSource.findOne({ userId, kind: 'fixed', name: SALARY, activeTo: null });
   if (salary) {
-    salary.amount = amount;
+    changeAmount(salary, amount, (await today(userId)).slice(0, 7));
     await salary.save();
   } else if (amount > 0) {
     await IncomeSource.create({ userId, name: SALARY, kind: 'fixed', amount, activeFrom: await today(userId) });

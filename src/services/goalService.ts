@@ -2,6 +2,7 @@ import { isValidObjectId, Types } from 'mongoose';
 
 import { Goal, type GoalDoc } from '../models/Goal';
 import { GoalDeposit } from '../models/GoalDeposit';
+import { SavingsWithdrawal } from '../models/SavingsWithdrawal';
 import { ApiError } from '../utils/ApiError';
 import { goalProgress, percentOf } from './goalProgress';
 import { getPlanSummary } from './planService';
@@ -17,13 +18,15 @@ async function depositTotals(userId: string): Promise<Map<string, number>> {
 
 // Every goal with its saved money. Keeps "active" / "reached" up to date.
 export async function loadGoals(userId: string) {
-  const [goals, deposits] = await Promise.all([
+  const [goals, deposits, withdrawals] = await Promise.all([
     Goal.find({ userId }).sort({ order: 1, _id: 1 }),
     depositTotals(userId),
+    SavingsWithdrawal.find({ userId, goalId: { $ne: null } }).lean(),
   ]);
   return Promise.all(
     goals.map(async (goal) => {
-      const saved = goal.startSaved + (deposits.get(goal.id) ?? 0);
+      const taken = withdrawals.filter((w) => String(w.goalId) === goal.id).reduce((sum, w) => sum + w.amount, 0);
+      const saved = Math.max(0, goal.startSaved + (deposits.get(goal.id) ?? 0) - taken);
       if (goal.status !== 'archived') {
         const status = saved >= goal.target ? 'reached' : 'active';
         if (status !== goal.status) {
@@ -85,10 +88,13 @@ export async function updateGoal(userId: string, id: string, changes: Partial<Go
   return publicGoal(userId, id);
 }
 
-// A goal with deposits is only archived, so the history stays
+// A goal with deposits or withdrawals is only archived, so the history stays
 export async function removeGoal(userId: string, id: string) {
   const goal = await findGoal(userId, id);
-  if (await GoalDeposit.exists({ userId, goalId: goal._id })) {
+  const used =
+    (await GoalDeposit.exists({ userId, goalId: goal._id })) ||
+    (await SavingsWithdrawal.exists({ userId, goalId: goal._id }));
+  if (used) {
     goal.status = 'archived';
     await goal.save();
     return { archived: true };
