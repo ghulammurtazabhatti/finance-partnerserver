@@ -1,6 +1,6 @@
 import { ExpenseItem, type ItemType } from '../models/ExpenseItem';
-import { User } from '../models/User';
-import { ApiError } from '../utils/ApiError';
+import { CURRENT } from './itemService';
+import { getUserOrFail } from './userService';
 
 // Plan rules (all money is whole rupees):
 //   weekly x 4 and daily x 30 give the amount for one month.
@@ -46,8 +46,7 @@ export function buildSummary(salary: number, items: PlanItem[]): PlanSummary {
 }
 
 export async function getPlanSummary(userId: string): Promise<PlanSummary> {
-  const user = await User.findById(userId).select('salary');
-  if (!user) throw ApiError.unauthorized('Account not found');
-  const items = await ExpenseItem.find({ userId }).select('type amount active').lean();
+  const user = await getUserOrFail(userId);
+  const items = await ExpenseItem.find({ userId, ...CURRENT }).select('type amount active').lean();
   return buildSummary(user.salary, items);
 }

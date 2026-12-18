@@ -8,7 +8,9 @@ export interface IExpenseItem {
   type: ItemType;
   name: string;
   amount: number; // whole rupees
-  active: boolean;
+  active: boolean; // false once the item has ended
+  activeFrom?: string; // "YYYY-MM-DD" in the user's time zone
+  activeTo?: string | null; // last day it counts, null = still running
   dueDay?: number; // 1-31, monthly only
   weekday?: number; // 0-6, weekly only
   isCustom: boolean;
@@ -21,6 +23,9 @@ const expenseItemSchema = new Schema<IExpenseItem>(
     name: { type: String, required: true, trim: true },
     amount: { type: Number, required: true, min: 0, validate: Number.isInteger },
     active: { type: Boolean, default: true },
+    // No schema default: old documents must stay without it (see itemHistory.startOf)
+    activeFrom: { type: String },
+    activeTo: { type: String, default: null },
     dueDay: { type: Number, min: 1, max: 31 },
     weekday: { type: Number, min: 0, max: 6 },
     isCustom: { type: Boolean, default: false },
@@ -40,6 +45,8 @@ export function toPublicItem(item: ExpenseItemDoc) {
     name: item.name,
     amount: item.amount,
     active: item.active,
+    activeFrom: item.activeFrom ?? null,
+    activeTo: item.activeTo ?? null,
     dueDay: item.dueDay ?? null,
     weekday: item.weekday ?? null,
     isCustom: item.isCustom,
