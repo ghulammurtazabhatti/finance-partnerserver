@@ -15,6 +15,7 @@ export interface IUser {
   onboardingDone: boolean;
   monthlySavingGoal: number; // whole rupees
   reward: { name: string; budget: number };
+  incomeMigratedAt?: Date; // income sources were made from the old salary field
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,6 +30,7 @@ const userSchema = new Schema<IUser>(
     timezone: { type: String, default: () => env.DEFAULT_TIME_ZONE },
     onboardingDone: { type: Boolean, default: false },
     monthlySavingGoal: { type: Number, default: 10000, min: 1, validate: Number.isInteger },
+    incomeMigratedAt: { type: Date },
     reward: {
       name: { type: String, default: 'Family dinner outside', trim: true },
       budget: { type: Number, default: 5000, min: 0, validate: Number.isInteger },
