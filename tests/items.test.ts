@@ -44,6 +44,9 @@ describe('profile, items and plan', () => {
       dailyTotal: 440,
       dailyForMonth: 13200,
       planTotal: 51200,
+      spentSoFar: expect.any(Number),
+      notBoughtThisMonth: 0,
+      extrasThisMonth: 0,
       expectedSaving: 48800,
     });
   });

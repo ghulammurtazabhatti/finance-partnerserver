@@ -1,5 +1,6 @@
 import { isValidObjectId, Types } from 'mongoose';
 
+import { DayLog } from '../models/DayLog';
 import { ExpenseItem, type ExpenseItemDoc, type ItemType, toPublicItem } from '../models/ExpenseItem';
 import { ApiError } from '../utils/ApiError';
 import { dateKeyIn } from '../utils/dates';
@@ -94,6 +95,8 @@ export async function updateItem(userId: string, id: string, patch: UpdateItemIn
   );
   if (changesDays && startOf(item, timeZone) < today) {
     const next = await copyFrom(item, patch, today);
+    // "Not bought" today stays true for the new copy
+    await DayLog.updateOne({ userId, date: today, skipped: item._id }, { $set: { 'skipped.$': next._id } });
     await end(item, today);
     return toPublicItem(next);
   }

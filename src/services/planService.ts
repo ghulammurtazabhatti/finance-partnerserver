@@ -1,10 +1,12 @@
 import { ExpenseItem, type ItemType } from '../models/ExpenseItem';
+import { dateKeyIn } from '../utils/dates';
+import { getMonth } from './dayService';
 import { CURRENT } from './itemService';
 import { getUserOrFail } from './userService';
 
 // Plan rules (all money is whole rupees):
 //   weekly x 4 and daily x 30 give the amount for one month.
-//   expectedSaving = salary - planTotal (can be negative).
+//   expectedSaving = salary - (planTotal - notBoughtThisMonth + extrasThisMonth), can be negative.
 export const WEEKS_PER_MONTH = 4;
 export const DAYS_PER_MONTH = 30;
 
@@ -18,15 +20,21 @@ export type PlanSummary = {
   dailyTotal: number;
   dailyForMonth: number;
   planTotal: number;
+  spentSoFar: number;
+  notBoughtThisMonth: number;
+  extrasThisMonth: number;
   expectedSaving: number;
 };
+
+export type MonthSoFar = { spent: number; notBoughtSaved: number; extraTotal: number };
+const NOTHING_YET: MonthSoFar = { spent: 0, notBoughtSaved: 0, extraTotal: 0 };
 
 function totalOf(items: PlanItem[], type: ItemType): number {
   return items.filter((i) => i.active && i.type === type).reduce((sum, i) => sum + i.amount, 0);
 }
 
 // Pure function: no database. Easy to test.
-export function buildSummary(salary: number, items: PlanItem[]): PlanSummary {
+export function buildSummary(salary: number, items: PlanItem[], month = NOTHING_YET): PlanSummary {
   const monthlyTotal = totalOf(items, 'monthly');
   const weeklyTotal = totalOf(items, 'weekly');
   const dailyTotal = totalOf(items, 'daily');
@@ -41,12 +49,16 @@ export function buildSummary(salary: number, items: PlanItem[]): PlanSummary {
     dailyTotal,
     dailyForMonth,
     planTotal,
-    expectedSaving: salary - planTotal,
+    spentSoFar: month.spent,
+    notBoughtThisMonth: month.notBoughtSaved,
+    extrasThisMonth: month.extraTotal,
+    expectedSaving: salary - (planTotal - month.notBoughtSaved + month.extraTotal),
   };
 }
 
 export async function getPlanSummary(userId: string): Promise<PlanSummary> {
   const user = await getUserOrFail(userId);
   const items = await ExpenseItem.find({ userId, ...CURRENT }).select('type amount active').lean();
-  return buildSummary(user.salary, items);
+  const month = await getMonth(userId, dateKeyIn(user.timezone).slice(0, 7));
+  return buildSummary(user.salary, items, month);
 }
