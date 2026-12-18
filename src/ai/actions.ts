@@ -143,7 +143,7 @@ const ANY_SOURCE = new Set(['side', 'business', 'work', 'income', 'job', 'my', '
 async function proposeIncome(userId: string, today: string, args: ArgsOf<'add_side_income'>): Promise<Proposal> {
   const date = resolveDay(args.date, today);
   if (!date) return { ask: BAD_DATE };
-  const sides = (await listSources(userId)).sources.filter((s) => s.kind === 'side');
+  const sides = (await listSources(userId)).sources.filter((s) => s.kind === 'side' && !s.linked);
   if (!sides.length) {
     return { ask: 'You have no side income yet. First say its name, for example: "add Shop as side income".' };
   }

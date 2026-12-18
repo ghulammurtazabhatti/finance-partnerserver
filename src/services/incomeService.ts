@@ -48,6 +48,7 @@ function toPublicSource(source: IncomeSourceDoc, monthTotal = 0) {
     kind: source.kind,
     amount: source.amount,
     askNightly: source.askNightly,
+    linked: Boolean(source.businessId), // a business: only "Transfer to home" adds to it
     activeFrom: source.activeFrom,
     monthTotal,
   };
@@ -86,6 +87,15 @@ export async function createSource(userId: string, input: SourceInput) {
   return toPublicSource(source);
 }
 
+const USE_TRANSFER = 'This is your business. Use "Transfer to home"';
+
+// For changes by the user. A business source is managed by the business screens.
+async function ownSource(userId: string, id: string) {
+  const source = await runningSource(userId, id);
+  if (source.businessId) throw ApiError.badRequest(USE_TRANSFER);
+  return source;
+}
+
 async function runningSource(userId: string, id: string) {
   const source = isValidObjectId(id) ? await IncomeSource.findOne({ _id: id, userId, activeTo: null }) : null;
   if (!source) throw ApiError.notFound('Income source not found');
@@ -93,7 +103,7 @@ async function runningSource(userId: string, id: string) {
 }
 
 export async function updateSource(userId: string, id: string, changes: Partial<Omit<SourceInput, 'kind'>>) {
-  const source = await runningSource(userId, id);
+  const source = await ownSource(userId, id);
   if (changes.name !== undefined) source.name = changes.name;
   if (source.kind === 'fixed' && changes.amount !== undefined) {
     if (!changes.amount) throw ApiError.badRequest('Write the amount you get every month');
@@ -106,7 +116,7 @@ export async function updateSource(userId: string, id: string, changes: Partial<
 
 // With entries it only stops (history stays). Without entries it is deleted.
 export async function removeSource(userId: string, id: string) {
-  const source = await runningSource(userId, id);
+  const source = await ownSource(userId, id);
   const now = await today(userId);
   // Older months must keep this income
   const older = source.kind === 'fixed' && source.activeFrom.slice(0, 7) < now.slice(0, 7);
@@ -140,7 +150,7 @@ export async function listEntries(userId: string, month: string) {
 type EntryInput = { sourceId: string; date: string; amount: number; note?: string };
 
 export async function addEntry(userId: string, input: EntryInput) {
-  const source = await runningSource(userId, input.sourceId);
+  const source = await ownSource(userId, input.sourceId);
   // Fixed income is already counted every month: an entry would count it twice
   if (source.kind !== 'side') throw ApiError.badRequest('Only side income is recorded');
   const now = await today(userId);
@@ -152,15 +162,19 @@ export async function addEntry(userId: string, input: EntryInput) {
 }
 
 export async function removeEntry(userId: string, id: string) {
-  const entry = isValidObjectId(id) ? await IncomeEntry.findOneAndDelete({ _id: id, userId }) : null;
+  const entry = isValidObjectId(id) ? await IncomeEntry.findOne({ _id: id, userId }) : null;
   if (!entry) throw ApiError.notFound('Entry not found');
+  if (await IncomeSource.exists({ _id: entry.sourceId, userId, businessId: { $ne: null } })) {
+    throw ApiError.badRequest('This came from your business. Delete the transfer there');
+  }
+  await entry.deleteOne();
   await forgetMonth(userId, entry.date);
 }
 
 // Side sources the night check should still ask about on this day
 export async function askIncomeOn(userId: string, date: string) {
   const [sources, entries, log] = await Promise.all([
-    IncomeSource.find({ userId, kind: 'side', askNightly: true, activeTo: null }).sort({ _id: 1 }).lean(),
+    IncomeSource.find({ userId, kind: 'side', askNightly: true, activeTo: null, businessId: null }).sort({ _id: 1 }).lean(),
     IncomeEntry.find({ userId, date }).lean(),
     DayLog.findOne({ userId, date }).lean(),
   ]);

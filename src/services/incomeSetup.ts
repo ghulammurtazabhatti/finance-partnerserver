@@ -1,4 +1,5 @@
 // Makes the standard income sources: "Salary" and, for business owners, "My business"
+import { Business } from '../models/Business';
 import { IncomeSource } from '../models/IncomeSource';
 import { User } from '../models/User';
 import { dateKeyIn } from '../utils/dates';
@@ -25,6 +26,8 @@ export async function setSalary(userId: string, amount: number) {
 }
 
 export async function ensureBusinessSource(userId: string) {
+  // A business set up in the app has its own money: only transfers add to Home
+  if (await Business.exists({ userId })) return;
   if (await IncomeSource.exists({ userId, kind: 'side', name: BUSINESS })) return;
   await IncomeSource.create({ userId, name: BUSINESS, kind: 'side', askNightly: true, activeFrom: await today(userId) });
 }
