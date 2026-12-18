@@ -9,7 +9,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "vitest run",
-    "ai:try": "tsx src/ai/try.ts"
+    "ai:try": "tsx src/ai/try.ts",
+    "ai:try-voice": "tsx src/ai/tryVoice.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

@@ -15,7 +15,7 @@ const MAX_CHARS = 500; // the same limit as typed messages
 
 // "" means: no clear speech
 export async function transcribe(audio: Buffer, mimeType: string): Promise<string> {
-  const result = await generateFromAudio(transcribeInstructions(), audio, AUDIO_TYPES[mimeType]);
+  const result = await generateFromAudio(transcribeInstructions(), audio, AUDIO_TYPES[mimeType] ?? mimeType);
   // Numbers only: never the audio or the words
   logger.info({ promptTokens: result.promptTokens, outputTokens: result.outputTokens }, 'ai voice usage');
   return result.text
