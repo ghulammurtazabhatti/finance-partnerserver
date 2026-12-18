@@ -1,0 +1,42 @@
+// The read-only tools. Their result goes back to the AI, which words the answer.
+import { getDay, getMonth } from '../services/dayService';
+import { listGoals } from '../services/goalService';
+import { getPlanSummary } from '../services/planService';
+import { getTimeZone } from '../services/userService';
+import { dateKeyIn } from '../utils/dates';
+import { rs } from '../utils/money';
+import { resolveDay } from './dates';
+import { toolArgs, type ToolName } from './tools';
+
+export async function show(userId: string, tool: ToolName, raw: unknown): Promise<Record<string, unknown>> {
+  const today = dateKeyIn(await getTimeZone(userId));
+
+  if (tool === 'show_day') {
+    const args = toolArgs.show_day.safeParse(raw);
+    const date = args.success ? resolveDay(args.data.date, today) : null;
+    if (!date) return { error: 'Only today or a past day can be shown.' };
+    const day = await getDay(userId, date);
+    return {
+      date,
+      items: day.items.map((i) => ({ name: i.name, amount: rs(i.amount), notBought: i.skipped })),
+      extras: day.extras.map((e) => ({ name: e.name, amount: rs(e.amount) })),
+      total: rs(day.total),
+    };
+  }
+  if (tool === 'show_month') {
+    const [month, summary] = await Promise.all([getMonth(userId, today.slice(0, 7)), getPlanSummary(userId)]);
+    return {
+      month: month.month,
+      spentSoFar: rs(month.spent),
+      savedByNotBuying: rs(month.notBoughtSaved),
+      extraSpending: rs(month.extraTotal),
+      expectedSaving: rs(summary.expectedSaving),
+    };
+  }
+  const list = await listGoals(userId);
+  return {
+    goals: list.goals.map((g) => ({ name: g.name, saved: rs(g.saved), target: rs(g.target), percent: g.percent })),
+    totalSaved: rs(list.totalSaved),
+    totalTarget: rs(list.totalTarget),
+  };
+}

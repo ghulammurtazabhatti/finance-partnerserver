@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import { authRouter } from './auth.routes';
+import { chatRouter } from './chat.routes';
 import { daysRouter } from './days.routes';
 import { goalsRouter } from './goals.routes';
 import { healthRouter } from './health.routes';
@@ -21,3 +22,4 @@ apiRouter.use('/days', daysRouter);
 apiRouter.use('/months', monthsRouter);
 apiRouter.use('/goals', goalsRouter);
 apiRouter.use('/rewards', rewardsRouter);
+apiRouter.use('/chat', chatRouter);

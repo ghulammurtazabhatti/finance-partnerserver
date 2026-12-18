@@ -1,6 +1,7 @@
 import { rateLimit } from 'express-rate-limit';
 
 import { env } from '../config/env';
+import { getUserId } from './auth';
 
 export const authLimiter = rateLimit({
   windowMs: 15 * 60_000,
@@ -9,4 +10,18 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   skip: () => env.NODE_ENV === 'test',
   message: { ok: false, error: 'Too many attempts. Please try again in a few minutes.' },
+});
+
+export const CHAT_MESSAGES_PER_HOUR = 30;
+
+// Counted per user. Over the limit the app answers with its simple rules.
+export const chatLimiter = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: CHAT_MESSAGES_PER_HOUR,
+  keyGenerator: (req) => getUserId(req),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.json({ reply: '', fallback: true });
+  },
 });
