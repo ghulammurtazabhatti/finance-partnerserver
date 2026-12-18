@@ -2,7 +2,8 @@
 // Money work is done by the existing services.
 import { User } from '../models/User';
 import { getDay, addExtra, confirmDay, skipItem, unskipItem } from '../services/dayService';
-import { createGoal, listGoals } from '../services/goalService';
+import { createGoal, listGoals, loadGoals } from '../services/goalService';
+import { savingsSummary, withdraw } from '../services/savingsService';
 import { addEntry, createSource, listSources } from '../services/incomeService';
 import { BUSINESS } from '../services/incomeSetup';
 import { createItem, deleteItem, listItems, updateItem } from '../services/itemService';
@@ -28,6 +29,7 @@ export type ActionData =
   | { type: 'set_salary'; salary: number }
   | { type: 'add_side_income'; date: string; sourceId: string; name: string; amount: number; note?: string }
   | { type: 'add_income_source'; name: string; kind: 'fixed' | 'side'; amount: number }
+  | { type: 'withdraw_savings'; goalId?: string; name: string; amount: number; reason: string }
   | { type: 'update_bill'; itemId: string | null; name: string; amount: number; dueDay: number | null }; // from a photo
 
 // Either a card to confirm, or a short question / explanation for the user
@@ -122,6 +124,8 @@ export async function propose(userId: string, tool: ToolName, raw: unknown): Pro
             : `Add ${name} as side income? It counts only when you record what you earn.`,
       };
     }
+    case 'withdraw_savings':
+      return proposeWithdrawal(userId, parsed.data as ArgsOf<'withdraw_savings'>);
     case 'split_month_end':
       return proposeSplit(userId, today.slice(0, 7), parsed.data as ArgsOf<'split_month_end'>);
     case 'set_salary': {
@@ -155,6 +159,30 @@ async function proposeIncome(userId: string, today: string, args: ArgsOf<'add_si
     data: { type: 'add_side_income', date, sourceId: source.id, name: source.name, amount: args.amount, note: args.note },
     summary: `Record ${rs(args.amount)} income from ${source.name} ${onDay(date, today)}?`,
   };
+}
+
+async function proposeWithdrawal(userId: string, args: ArgsOf<'withdraw_savings'>): Promise<Proposal> {
+  const { amount, goalName, reason } = args;
+  if (!reason) return { ask: `What is the ${rs(amount)} for?` };
+  const goals = (await loadGoals(userId))
+    .filter((g) => g.saved > 0)
+    .map((g) => ({ id: g.goal.id as string, name: g.goal.name, saved: g.saved }));
+  const free = (await savingsSummary(userId)).notAssigned;
+  const card = (name: string, goalId?: string): Proposal => ({
+    data: { type: 'withdraw_savings', goalId, name, amount, reason },
+    summary: `Take ${rs(amount)} from ${name} for "${reason}"?`,
+  });
+  const list = goals.map((g) => `${g.name} (${rs(g.saved)})`).join(' or ');
+
+  if (goalName) {
+    const goal = pick(matchByName(goalName, goals), goalName, goals);
+    if ('ask' in goal) return goal;
+    return amount > goal.saved ? { ask: `${goal.name} has only ${rs(goal.saved)}.` } : card(goal.name, goal.id);
+  }
+  // No goal named: money that is in no goal goes first
+  if (amount <= free) return card('money not in a goal');
+  if (!goals.length) return { ask: `You can take at most ${rs(free)} now.` };
+  return { ask: `Which goal should it come from: ${list}?` };
 }
 
 async function proposeSplit(userId: string, month: string, args: ArgsOf<'split_month_end'>): Promise<Proposal> {
@@ -256,6 +284,10 @@ export async function execute(userId: string, data: ActionData): Promise<string>
       return `Goal added: ${data.name}.`;
     case 'update_bill':
       return updateBill(userId, data);
+    case 'withdraw_savings': {
+      const after = await withdraw(userId, data);
+      return `Done. ${rs(data.amount)} taken from ${data.name}. Total savings is now ${rs(after.totalSavings)}.`;
+    }
     case 'set_salary':
       await updateProfile(userId, { salary: data.salary });
       return `Your salary is now ${rs(data.salary)}.`;

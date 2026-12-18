@@ -62,6 +62,17 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     ['name', 'kind'],
   ),
   declare('show_income', 'Read the income sources and the income of this month.'),
+  declare('show_savings', 'Read the total savings since the user started, month by month.'),
+  declare(
+    'withdraw_savings',
+    'Take money out of the savings (emergency, family reward, ...).',
+    {
+      amount: rupees,
+      goalName: { ...name, description: 'The goal to take it from, only if the user named one' },
+      reason: { type: 'string', description: 'What it is for, in the user\'s words' },
+    },
+    ['amount'],
+  ),
 ];
 
 const day = z.string().min(1);
@@ -94,10 +105,16 @@ export const toolArgs = {
   }),
   add_income_source: z.object({ name: text, kind: z.enum(['fixed', 'side']), amount: money.optional() }),
   show_income: z.object({}),
+  show_savings: z.object({}),
+  withdraw_savings: z.object({
+    amount: positive,
+    goalName: z.string().trim().max(80).optional(),
+    reason: z.string().trim().max(120).optional(),
+  }),
 };
 
 export type ToolName = keyof typeof toolArgs;
 export type ArgsOf<T extends ToolName> = z.infer<(typeof toolArgs)[T]>;
 
 export const isToolName = (value: string): value is ToolName => value in toolArgs;
-export const SHOW_TOOLS: ToolName[] = ['show_day', 'show_month', 'show_goals', 'show_income'];
+export const SHOW_TOOLS: ToolName[] = ['show_day', 'show_month', 'show_goals', 'show_income', 'show_savings'];

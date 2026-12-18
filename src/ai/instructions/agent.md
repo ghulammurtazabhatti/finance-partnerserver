@@ -27,6 +27,12 @@ Write short, simple sentences. Be kind and never blame the user.
 - "side business", "side income" or "extra work" does not say which one. Then copy those words into sourceName, or leave it out. The system asks the user.
 - A new salary amount is set_salary.
 
+## Savings
+- "Total savings" ("total bachat") is what was left over in all finished months since the user started, plus money they already had in goals, minus what they took out. This month is told apart ("this month so far").
+- "Saved to goals" is only the money put into goals. Money not given to a goal is still part of total savings.
+- Questions like "how much have I saved since I started?" are show_savings.
+- Taking money out ("nikale", "use my savings", "withdraw") is withdraw_savings, not add_extra. Send goalName only if the user named a goal, and reason in the user's words.
+
 ## Numbers
 - Never invent numbers. Use only the numbers in the data below or the numbers the user wrote.
 - Do not calculate totals or savings. The data already has them.

@@ -143,7 +143,7 @@ export async function confirmAction(userId: string, id: string, edits: Edits = {
   const action = await take(userId, id, 'done');
   let reply = await execute(userId, changed ?? action.data);
   const summary = await getPlanSummary(userId);
-  if (!['add_goal', 'split_month_end'].includes(action.type)) {
+  if (!['add_goal', 'split_month_end', 'withdraw_savings'].includes(action.type)) {
     reply += ` Your expected saving is now ${rs(summary.expectedSaving)}.`;
   }
   await ChatMessage.create({ userId, role: 'bot', text: reply, actionId: action._id });

@@ -49,6 +49,32 @@ describe('name matching', () => {
   });
 });
 
+describe('savings', () => {
+  it('proposes a withdrawal, asking for a goal when needed', async () => {
+    const auth = await userWithData();
+    await post(auth, '/goals', { name: 'Umrah', target: 90000, startSaved: 20000 });
+    aiCalls('withdraw_savings', { amount: 10000, reason: 'emergency' });
+    expect((await say(auth, 'x')).reply).toContain('Which goal should it come from: Umrah (Rs 20,000)');
+    aiCalls('withdraw_savings', { amount: 10000, goalName: 'umrah' });
+    expect((await say(auth, 'x')).reply).toBe('What is the Rs 10,000 for?');
+    aiCalls('withdraw_savings', { amount: 10000, goalName: 'umrah', reason: 'emergency' });
+    const { pendingAction } = await say(auth, 'emergency ke liye 10 hazar nikale');
+    expect(pendingAction.summary).toBe('Take Rs 10,000 from Umrah for "emergency"?');
+    expect((await get(auth, '/savings/summary')).body.totalSavings).toBe(20000);
+    expect((await confirm(auth, pendingAction.id)).body.reply).toContain('Total savings is now Rs 10,000');
+    expect((await get(auth, '/savings/summary')).body.totalSavings).toBe(10000);
+  });
+
+  it('reads the savings back to the AI', async () => {
+    const auth = await userWithData();
+    aiCalls('show_savings');
+    ai.generate.mockResolvedValueOnce(answer('You have saved Rs 0.'));
+    expect((await say(auth, 'meri total bachat kitni hai?')).reply).toBe('You have saved Rs 0.');
+    const sent = JSON.stringify(ai.generate.mock.calls[1][0].contents);
+    expect(sent).toContain('totalSavings');
+  });
+});
+
 describe('income', () => {
   const addSide = (auth: Auth, name: string) => post(auth, '/income/sources', { name, kind: 'side' });
 

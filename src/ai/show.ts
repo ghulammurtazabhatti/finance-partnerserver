@@ -3,6 +3,7 @@ import { getDay, getMonth } from '../services/dayService';
 import { listGoals } from '../services/goalService';
 import { listSources } from '../services/incomeService';
 import { getPlanSummary } from '../services/planService';
+import { savingsSummary } from '../services/savingsService';
 import { getTimeZone } from '../services/userService';
 import { dateKeyIn } from '../utils/dates';
 import { rs } from '../utils/money';
@@ -33,6 +34,17 @@ export async function show(userId: string, tool: ToolName, raw: unknown): Promis
       savedByNotBuying: rs(month.notBoughtSaved),
       extraSpending: rs(month.extraTotal),
       expectedSaving: rs(summary.expectedSaving),
+    };
+  }
+  if (tool === 'show_savings') {
+    const s = await savingsSummary(userId);
+    return {
+      since: s.since,
+      totalSavings: rs(s.totalSavings),
+      thisMonthSoFar: rs(s.thisMonthSoFar),
+      savedToGoals: rs(s.totalSavedToGoals),
+      notGivenToAGoal: rs(s.notAssigned),
+      lastMonths: s.months.slice(0, 6).map((m) => ({ month: m.month, leftOver: rs(m.leftOver) })),
     };
   }
   if (tool === 'show_income') {
