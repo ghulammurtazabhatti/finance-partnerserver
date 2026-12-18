@@ -1,5 +1,5 @@
 // Voice message: speech to text, then the same agent as for typed text
-import { ChatMessage } from '../models/ChatMessage';
+import { ChatMessage, type ChatMode } from '../models/ChatMessage';
 import { logger } from '../utils/logger';
 import { chat, type ChatReply } from './agentService';
 import { aiAvailable } from './geminiClient';
@@ -10,9 +10,9 @@ export const NEEDS_AI = 'Voice needs the AI. Please type your message.';
 
 export type VoiceReply = ChatReply & { transcript: string };
 
-type Voice = { audio: Buffer; mimeType: string; transcribeOnly: boolean };
+type Voice = { audio: Buffer; mimeType: string; transcribeOnly: boolean; mode: ChatMode };
 
-export async function voiceMessage(userId: string, { audio, mimeType, transcribeOnly }: Voice): Promise<VoiceReply> {
+export async function voiceMessage(userId: string, { audio, mimeType, transcribeOnly, mode }: Voice): Promise<VoiceReply> {
   if (!aiAvailable()) return { transcript: '', reply: NEEDS_AI };
 
   let transcript: string;
@@ -27,8 +27,8 @@ export async function voiceMessage(userId: string, { audio, mimeType, transcribe
   // The app is waiting for a short answer: it handles the words like typed text
   if (transcribeOnly) return { transcript, reply: '' };
 
-  const answer = await chat(userId, transcript, { voice: true });
+  const answer = await chat(userId, transcript, { voice: true, mode });
   // The agent failed after we understood the words: keep them; the app uses its simple rules
-  if (answer.fallback) await ChatMessage.create({ userId, role: 'user', text: transcript, voice: true });
+  if (answer.fallback) await ChatMessage.create({ userId, role: 'user', text: transcript, voice: true, mode });
   return { transcript, ...answer };
 }

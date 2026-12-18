@@ -1,5 +1,6 @@
 import { rateLimit } from 'express-rate-limit';
 
+import { parseQuickSale } from '../ai/quickSale';
 import { env } from '../config/env';
 import { getUserId } from './auth';
 
@@ -18,6 +19,8 @@ export const CHAT_MESSAGES_PER_HOUR = 30;
 export const chatLimiter = rateLimit({
   windowMs: 60 * 60_000,
   limit: CHAT_MESSAGES_PER_HOUR,
+  // A shop writes many sales: the ones the rules read never reach the AI
+  skip: (req) => req.body?.mode === 'business' && parseQuickSale(String(req.body.message ?? '').slice(0, 500)) !== null,
   keyGenerator: (req) => getUserId(req),
   standardHeaders: 'draft-7',
   legacyHeaders: false,

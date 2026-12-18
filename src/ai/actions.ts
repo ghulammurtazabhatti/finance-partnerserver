@@ -14,11 +14,13 @@ import { getTimeZone } from '../services/userService';
 import { ApiError } from '../utils/ApiError';
 import { dateKeyIn, daysInMonth } from '../utils/dates';
 import { rs } from '../utils/money';
+import { type BusinessActionData, executeBusiness, proposeBusiness } from './businessActions';
 import { resolveDay } from './dates';
 import { type Match, matchByName } from './match';
 import { type ArgsOf, toolArgs, type ToolName } from './tools';
 
 export type ActionData =
+  | BusinessActionData
   | { type: 'skip_daily_item' | 'unskip_daily_item'; date: string; itemId: string; name: string }
   | { type: 'add_extra'; date: string; name: string; amount: number }
   | { type: 'add_plan_item'; itemType: 'monthly' | 'weekly' | 'daily'; name: string; amount: number }
@@ -133,7 +135,7 @@ export async function propose(userId: string, tool: ToolName, raw: unknown): Pro
       return { data: { type: tool, salary: amount }, summary: `Change your monthly salary to ${rs(amount)}?` };
     }
     default:
-      return { ask: 'Sorry, I cannot do that.' };
+      return proposeBusiness(userId, tool, parsed.data);
   }
 }
 
@@ -261,6 +263,12 @@ async function updateBill(userId: string, data: Extract<ActionData, { type: 'upd
 // Runs a confirmed action. Returns what the bot says.
 export async function execute(userId: string, data: ActionData): Promise<string> {
   switch (data.type) {
+    case 'setup_business':
+    case 'set_product_rate':
+    case 'add_sale':
+    case 'add_business_expense':
+    case 'transfer_to_home':
+      return executeBusiness(userId, data);
     case 'skip_daily_item':
       await skipItem(userId, data.date, data.itemId);
       return `Done. ${data.name} is marked as not bought.`;

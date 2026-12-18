@@ -4,10 +4,10 @@ import * as agent from '../ai/agentService';
 import { photoMessage } from '../ai/photoService';
 import { voiceMessage } from '../ai/voiceService';
 import { getUserId } from '../middleware/auth';
-import { confirmSchema, historyQuerySchema } from '../validators/chat.validator';
+import { confirmSchema, historyQuerySchema, modeSchema } from '../validators/chat.validator';
 
 export async function send(req: Request, res: Response) {
-  res.json(await agent.chat(getUserId(req), req.body.message));
+  res.json(await agent.chat(getUserId(req), req.body.message, { mode: req.body.mode }));
 }
 
 export async function voice(req: Request, res: Response) {
@@ -17,6 +17,7 @@ export async function voice(req: Request, res: Response) {
       audio: file.buffer,
       mimeType: file.mimetype,
       transcribeOnly: req.body?.transcribeOnly === 'true',
+      mode: modeSchema.parse(req.body?.mode),
     }),
   );
 }
@@ -35,5 +36,6 @@ export async function cancel(req: Request, res: Response) {
 }
 
 export async function history(req: Request, res: Response) {
-  res.json(await agent.getHistory(getUserId(req), historyQuerySchema.parse(req.query).limit));
+  const { limit, mode } = historyQuerySchema.parse(req.query);
+  res.json(await agent.getHistory(getUserId(req), limit, mode));
 }

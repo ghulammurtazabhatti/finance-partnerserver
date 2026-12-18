@@ -2,18 +2,10 @@
 import type { FunctionDeclaration } from '@google/genai';
 import { z } from 'zod';
 
-const date = { type: 'string', description: '"today", "yesterday" or YYYY-MM-DD. Never a future date.' };
-const name = { type: 'string', description: 'The name as the user said it' };
-const rupees = { type: 'integer', description: 'Whole rupees' };
-const planType = { type: 'string', enum: ['monthly', 'weekly', 'daily'] };
+import { BUSINESS_DECLARATIONS, businessToolArgs, SETUP_BUSINESS } from './businessTools';
+import { date, declare, name, rupees } from './declare';
 
-function declare(toolName: string, description: string, properties: object = {}, required = Object.keys(properties)): FunctionDeclaration {
-  return {
-    name: toolName,
-    description,
-    parametersJsonSchema: { type: 'object', properties, required, additionalProperties: false },
-  };
-}
+const planType = { type: 'string', enum: ['monthly', 'weekly', 'daily'] };
 
 export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
   declare('skip_daily_item', 'The user did not buy a daily item on a day.', { date, itemName: name }),
@@ -73,7 +65,10 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     },
     ['amount'],
   ),
+  SETUP_BUSINESS,
 ];
+
+export { BUSINESS_DECLARATIONS };
 
 const day = z.string().min(1);
 const text = z.string().trim().min(1).max(80);
@@ -81,6 +76,7 @@ const money = z.number().int().min(0).max(1_000_000_000);
 const positive = money.min(1);
 
 export const toolArgs = {
+  ...businessToolArgs,
   skip_daily_item: z.object({ date: day, itemName: text }),
   unskip_daily_item: z.object({ date: day, itemName: text }),
   add_extra: z.object({ date: day, name: text, amount: positive }),
@@ -117,4 +113,4 @@ export type ToolName = keyof typeof toolArgs;
 export type ArgsOf<T extends ToolName> = z.infer<(typeof toolArgs)[T]>;
 
 export const isToolName = (value: string): value is ToolName => value in toolArgs;
-export const SHOW_TOOLS: ToolName[] = ['show_day', 'show_month', 'show_goals', 'show_income', 'show_savings'];
+export const SHOW_TOOLS: ToolName[] = ['show_day', 'show_month', 'show_goals', 'show_income', 'show_savings', 'show_business_today'];
