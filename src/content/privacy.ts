@@ -3,13 +3,13 @@ export const PRIVACY = [
   {
     title: 'What we collect',
     english:
-      'Your name, email and password (the password is stored scrambled). Your income, expenses, savings goals, rewards and chat messages.',
-    urdu: 'آپ کا نام، ای میل اور پاس ورڈ (پاس ورڈ خفیہ شکل میں محفوظ ہوتا ہے)۔ آپ کی آمدنی، خرچ، بچت کے اہداف، انعامات اور چیٹ کے پیغامات۔',
+      'Your name, email and password (the password is stored scrambled). Your income, expenses, savings goals, rewards and chat messages. If you add a business: its name, products, rates, sales and expenses.',
+    urdu: 'آپ کا نام، ای میل اور پاس ورڈ (پاس ورڈ خفیہ شکل میں محفوظ ہوتا ہے)۔ آپ کی آمدنی، خرچ، بچت کے اہداف، انعامات اور چیٹ کے پیغامات۔ کاروبار شامل کرنے پر اس کا نام، اشیاء، ریٹ، فروخت اور اخراجات۔',
   },
   {
     title: 'What we send to the AI',
     english:
-      'To understand you, we send Google Gemini your message, voice or photo, your first name, your recent chat and the numbers of your budget. We never send your email or password. On the free plan of Gemini, Google may keep and use what is sent to improve its products, and people at Google may read it. Do not send private papers.',
+      'To understand you, we send Google Gemini your message, voice or photo, your first name, your recent chat and the numbers of your budget (and of your business). We never send your email or password. On the free plan of Gemini, Google may keep and use what is sent to improve its products, and people at Google may read it. Do not send private papers.',
     urdu: 'آپ کی بات سمجھنے کے لیے ہم گوگل جیمنی کو آپ کا پیغام، آواز یا تصویر، آپ کا پہلا نام، حالیہ چیٹ اور بجٹ کے اعداد بھیجتے ہیں۔ ای میل اور پاس ورڈ کبھی نہیں بھیجتے۔ جیمنی کے مفت پلان میں گوگل یہ معلومات رکھ سکتا ہے اور اپنی مصنوعات بہتر کرنے کے لیے استعمال کر سکتا ہے، اور گوگل کے لوگ انہیں پڑھ سکتے ہیں۔ نجی کاغذات نہ بھیجیں۔',
   },
   {

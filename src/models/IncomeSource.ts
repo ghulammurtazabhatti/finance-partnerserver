@@ -13,6 +13,7 @@ export interface IIncomeSource {
   activeFrom: string; // "YYYY-MM-DD"
   activeTo: string | null; // null = still running
   askNightly: boolean; // side only
+  businessId?: Types.ObjectId; // filled only by "Transfer to home" of this business
 }
 
 const schema = new Schema<IIncomeSource>(
@@ -25,6 +26,7 @@ const schema = new Schema<IIncomeSource>(
     activeFrom: { type: String, required: true },
     activeTo: { type: String, default: null },
     askNightly: { type: Boolean, default: false },
+    businessId: { type: Schema.Types.ObjectId, ref: 'Business' },
   },
   { timestamps: true },
 );
