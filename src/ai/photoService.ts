@@ -26,6 +26,7 @@ export type PhotoCard = {
   name: string;
   amount: number;
   date: string | null; // receipt: the day of the expense. bill: the due date
+  canRename: boolean; // false: the bill keeps the name it has in the plan
   items: { name: string; amount: number }[];
 };
 
@@ -57,7 +58,7 @@ async function receiptPlan(userId: string, receipt: Receipt & { total: number },
   return {
     data: { type: 'add_extra', date, name, amount: receipt.total },
     summary: again ? `This looks like it was already added. Add again?\n${question}` : question,
-    card: { kind: 'receipt', name, amount: receipt.total, date, items: receipt.items.slice(0, CARD_LINES) },
+    card: { kind: 'receipt', name, amount: receipt.total, date, canRename: true, items: receipt.items.slice(0, CARD_LINES) },
   };
 }
 
@@ -78,7 +79,7 @@ async function billPlan(userId: string, receipt: Receipt & { total: number }): P
   return {
     data: { type: 'update_bill', itemId: item?.id ?? null, name, amount: receipt.total, dueDay },
     summary: item ? `${what} Update your monthly plan?` : `${what} It is not in your plan. Add it as a monthly item?`,
-    card: { kind: 'utility_bill', name, amount: receipt.total, date: due, items: [] },
+    card: { kind: 'utility_bill', name, amount: receipt.total, date: due, canRename: !item, items: [] },
   };
 }
 
