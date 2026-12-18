@@ -8,7 +8,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "ai:try": "tsx src/ai/try.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
