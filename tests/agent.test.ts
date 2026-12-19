@@ -271,7 +271,7 @@ describe('safety', () => {
   it('stops after 30 messages in an hour, and limits the length', async () => {
     const auth = await userWithData();
     ai.generate.mockResolvedValue(answer('ok'));
-    expect((await post(auth, '/chat', { message: 'x'.repeat(501) })).status).toBe(400);
+    expect((await post(auth, '/chat', { message: 'x'.repeat(3001) })).status).toBe(400);
     for (let i = 1; i < 30; i++) await say(auth, 'hi');
     expect(await say(auth, 'hi')).toEqual({ reply: '', fallback: true });
     expect(ai.generate).toHaveBeenCalledTimes(29);

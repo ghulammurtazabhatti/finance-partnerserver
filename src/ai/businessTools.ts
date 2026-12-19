@@ -12,6 +12,11 @@ const quantity = {
   description: 'How much was sold, in the unit of the product. Half is 0.5, 250 gram of a kg product is 0.25.',
 };
 
+const list = (properties: object, required: string[]) => ({
+  type: 'array',
+  items: { type: 'object', properties, required, additionalProperties: false },
+});
+
 export const SETUP_BUSINESS = declare('setup_business', 'The user wants to add their own small business to the app.', {
   name,
   type: { type: 'string', enum: [...BUSINESS_TYPES] },
@@ -37,6 +42,15 @@ export const BUSINESS_DECLARATIONS = [
     amount: rupees,
     date,
   }),
+  declare('add_products', 'A list of products with their prices. Use it for two or more products. Send ALL of them.', {
+    items: list({ name, unit, price: { ...rupees, description: 'Leave out if the user gave none' } }, ['name']),
+  }),
+  declare('add_sales', 'Two or more sales in one message. Send ALL of them.', {
+    items: list({ productName: name, qty: quantity, total: rupees, date }, ['date']),
+  }),
+  declare('add_business_expenses', 'Two or more business expenses in one message. Send ALL of them.', {
+    items: list({ name, category: { type: 'string', enum: [...EXPENSE_CATEGORIES] }, amount: rupees, date }, ['name', 'category', 'amount', 'date']),
+  }),
   declare('transfer_to_home', 'The owner took business money home.', { amount: rupees }),
   declare('show_business_today', 'Read the sales of today.'),
 ];
@@ -55,5 +69,11 @@ export const businessToolArgs = {
   }),
   add_business_expense: z.object({ name: text, category: z.enum(EXPENSE_CATEGORIES), amount: positive, date: z.string().min(1) }),
   transfer_to_home: z.object({ amount: positive }),
+  add_products: z.object({
+    items: z.array(z.object({ name: text, unit: z.enum(UNITS).optional(), price: positive.optional() })).min(1),
+  }),
+  // Each item is checked like a single one
+  add_sales: z.object({ items: z.array(z.record(z.string(), z.unknown())).min(1) }),
+  add_business_expenses: z.object({ items: z.array(z.record(z.string(), z.unknown())).min(1) }),
   show_business_today: z.object({}),
 };

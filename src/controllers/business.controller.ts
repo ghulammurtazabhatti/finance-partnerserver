@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 
+import { previewList } from '../ai/listPreview';
 import { getUserId } from '../middleware/auth';
 import * as money from '../services/businessMoneyService';
 import * as businessService from '../services/businessService';
@@ -35,6 +36,9 @@ export async function updateProduct(req: Request, res: Response) {
 export async function removeProduct(req: Request, res: Response) {
   await sales.removeProduct(getUserId(req), id(req));
   res.json({ ok: true });
+}
+export async function previewProducts(req: Request, res: Response) {
+  res.json(await previewList(getUserId(req), req.body.text));
 }
 export async function setRate(req: Request, res: Response) {
   res.json(await sales.setRate(getUserId(req), id(req), req.body.price, req.body.from));

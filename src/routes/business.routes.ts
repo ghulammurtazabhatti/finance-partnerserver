@@ -22,6 +22,7 @@ route('get', '/dashboard', business.dashboard);
 
 route('get', '/products', business.products);
 route('post', '/products', business.createProduct, v.productSchema);
+route('post', '/products/preview', business.previewProducts, v.listTextSchema);
 route('patch', '/products/:id', business.updateProduct, v.updateProductSchema);
 route('delete', '/products/:id', business.removeProduct);
 route('post', '/products/:id/rate', business.setRate, v.rateSchema);

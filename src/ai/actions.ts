@@ -14,12 +14,14 @@ import { getTimeZone } from '../services/userService';
 import { ApiError } from '../utils/ApiError';
 import { dateKeyIn, daysInMonth } from '../utils/dates';
 import { rs } from '../utils/money';
+import type { BatchData } from './batch';
 import { type BusinessActionData, executeBusiness, proposeBusiness } from './businessActions';
 import { resolveDay } from './dates';
 import { type Match, matchByName } from './match';
 import { type ArgsOf, toolArgs, type ToolName } from './tools';
 
 export type ActionData =
+  | BatchData // many changes on one card
   | BusinessActionData
   | { type: 'skip_daily_item' | 'unskip_daily_item'; date: string; itemId: string; name: string }
   | { type: 'add_extra'; date: string; name: string; amount: number }
@@ -261,7 +263,7 @@ async function updateBill(userId: string, data: Extract<ActionData, { type: 'upd
 }
 
 // Runs a confirmed action. Returns what the bot says.
-export async function execute(userId: string, data: ActionData): Promise<string> {
+export async function execute(userId: string, data: Exclude<ActionData, BatchData>): Promise<string> {
   switch (data.type) {
     case 'setup_business':
     case 'set_product_rate':

@@ -16,6 +16,7 @@ export const updateBusinessSchema = setupSchema.partial().refine(hasChange, 'Not
 
 export const productSchema = z.object({ name, unit: z.enum(UNITS), price: amount.optional() });
 export const updateProductSchema = productSchema.pick({ name: true, unit: true }).partial().refine(hasChange, 'Nothing to change');
+export const listTextSchema = z.object({ text: z.string().trim().min(1, 'Write the list').max(3000, 'The list is too long') });
 export const rateSchema = z.object({ price: amount, from: dateParamSchema.optional() });
 
 export const saleSchema = z.object({

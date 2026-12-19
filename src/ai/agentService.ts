@@ -1,5 +1,5 @@
 import type { Content, FunctionCall } from '@google/genai';
-import { isValidObjectId } from 'mongoose';
+import mongoose, { isValidObjectId } from 'mongoose';
 
 import { ChatMessage, type ChatMode, inMode } from '../models/ChatMessage';
 import { PendingAction } from '../models/PendingAction';
@@ -9,7 +9,10 @@ import { ApiError } from '../utils/ApiError';
 import { logger } from '../utils/logger';
 import { rs } from '../utils/money';
 import { type ActionData, execute, type Edits, propose, withEdits } from './actions';
+import { executeBatch, listCard, type ListCard, type RowEdit } from './batch';
 import { businessContext } from './businessActions';
+import { looksLikeList, parseProductList } from '../services/listParser';
+import { batchCard, proposeCalls, proposeProducts } from './propose';
 import { buildContext } from './context';
 import { aiAvailable, AI_TIMEOUT_MS, generate, type GenerateInput } from './geminiClient';
 import { agentInstructions } from './instructions';
@@ -28,6 +31,7 @@ export type ChatReply = {
   pendingAction?: { id: string; summary: string };
   startMonthEnd?: boolean;
   openDay?: string; // a day the user asked to see
+  list?: ListCard; // the rows of a card with many changes
 };
 
 async function ask(input: GenerateInput) {
@@ -46,7 +50,7 @@ async function history(userId: string, mode: ChatMode): Promise<Content[]> {
   return contents;
 }
 
-type Answer = Omit<ChatReply, 'pendingAction'> & { proposal?: Awaited<ReturnType<typeof propose>> };
+type Answer = Omit<ChatReply, 'pendingAction' | 'list'> & { proposal?: { data: ActionData; summary: string } };
 
 async function think(userId: string, message: string, mode: ChatMode): Promise<Answer> {
   const business = mode === 'business';
@@ -65,14 +69,12 @@ async function think(userId: string, message: string, mode: ChatMode): Promise<A
   const first = await ask(input);
   const calls = first.calls.filter((c): c is FunctionCall & { name: string } => !!c.name && isToolName(c.name) && offered.has(c.name));
 
-  // One change at a time. A change wins over reading.
-  const change = calls.find((c) => !SHOW_TOOLS.includes(c.name as keyof typeof toolArgs));
-  if (change) {
-    if (change.name === 'start_month_end') return { reply: first.text, startMonthEnd: true };
-    const proposal = await propose(userId, change.name as keyof typeof toolArgs, change.args);
-    if ('ask' in proposal) return { reply: proposal.ask };
-    const more = calls.length > 1 ? 'One change at a time. Tell me the next one after this.' : '';
-    return { reply: more, proposal };
+  // Changes win over reading. All of them go on one card.
+  const changes = calls.filter((c) => !SHOW_TOOLS.includes(c.name as keyof typeof toolArgs));
+  if (changes.length) {
+    if (changes[0].name === 'start_month_end') return { reply: first.text, startMonthEnd: true };
+    const wanted = changes.filter((c) => c.name !== 'start_month_end');
+    return proposeCalls(userId, wanted.map((c) => ({ name: c.name as keyof typeof toolArgs, args: c.args })));
   }
 
   if (calls.length && first.content) {
@@ -95,6 +97,12 @@ async function think(userId: string, message: string, mode: ChatMode): Promise<A
 
   if (!first.text) throw new Error('Empty AI answer');
   return { reply: first.text };
+}
+
+// Without the AI, a pasted product list is still read
+async function listAnswer(userId: string, message: string): Promise<Answer> {
+  const { items, ask } = await proposeProducts(userId, parseProductList(message));
+  return items.length ? batchCard(items, ask) : { reply: ask || NOT_UNDERSTOOD };
 }
 
 // A clear sale sentence: the card is made by the rules, without the AI
@@ -126,12 +134,15 @@ export async function chat(
   const quick = business ? parseQuickSale(message) : null;
   // The home chat falls back to rules in the app. Those would write home expenses, so the
   // business chat always gets its answer from here.
-  const giveUp = (): Answer => (business ? { reply: NOT_UNDERSTOOD } : { reply: '', fallback: true });
+  const giveUp = async (): Promise<Answer> => {
+    if (!business) return { reply: '', fallback: true };
+    return looksLikeList(message) ? listAnswer(userId, message) : { reply: NOT_UNDERSTOOD };
+  };
 
   let answer: Answer;
   if (business && !(await findBusiness(userId))) answer = { reply: NO_BUSINESS };
   else if (quick) answer = await quickAnswer(userId, quick);
-  else if (!aiAvailable()) answer = giveUp();
+  else if (!aiAvailable()) answer = await giveUp();
   else {
     try {
       answer = await think(userId, message, mode);
@@ -139,7 +150,7 @@ export async function chat(
       // Time out, no quota, wrong key, ...: the app still answers. The message text is not logged.
       const { name, status } = error as { name?: string; status?: number };
       logger.warn({ name, status }, 'AI failed, using the simple rules');
-      answer = giveUp();
+      answer = await giveUp();
     }
   }
   if (answer.fallback) return { reply: '', fallback: true };
@@ -154,7 +165,9 @@ export async function chat(
   const said = [reply.reply, action?.summary].filter(Boolean).join('\n');
   if (said) await ChatMessage.create({ userId, role: 'bot', text: said, actionId: action?._id, mode });
 
-  return action ? { ...reply, pendingAction: { id: action.id as string, summary: action.summary } } : reply;
+  if (!action) return reply;
+  const list = proposal?.data.type === 'batch' ? listCard(proposal.data) : undefined;
+  return { ...reply, list, pendingAction: { id: action.id as string, summary: action.summary } };
 }
 
 // Marks the action as used in one step, so it can never run twice
@@ -171,12 +184,26 @@ async function take(userId: string, id: string, status: 'done' | 'cancelled') {
   throw new ApiError(410, 'This card is too old. Please say it again.');
 }
 
-export async function confirmAction(userId: string, id: string, edits: Edits = {}) {
+export async function confirmAction(userId: string, id: string, { rows, ...edits }: Edits & { rows?: RowEdit[] } = {}) {
   // Changed values are checked before the card is used up, so a mistake can be corrected
   const waiting = isValidObjectId(id) ? await PendingAction.findOne({ _id: id, userId, status: 'pending' }) : null;
-  const changed = waiting && (await withEdits(userId, waiting.data, edits));
-  const action = await take(userId, id, 'done');
-  let reply = await execute(userId, changed ?? action.data);
+  let action: Awaited<ReturnType<typeof take>>;
+  let reply = '';
+  if (waiting?.data.type === 'batch') {
+    const { data } = waiting;
+    // The card is used up only if everything is saved: after an error nothing changed
+    await mongoose.connection.transaction(async () => {
+      action = await take(userId, id, 'done');
+      reply = await executeBatch(userId, data, rows);
+    });
+    action = action!;
+  } else {
+    const changed = waiting && (await withEdits(userId, waiting.data, edits));
+    action = await take(userId, id, 'done');
+    const data = changed ?? action.data;
+    if (data.type === 'batch') throw ApiError.conflict('This was already answered');
+    reply = await execute(userId, data);
+  }
   const summary = await getPlanSummary(userId);
   // Only home changes move the expected saving
   const business = action.mode === 'business' || action.type === 'setup_business';

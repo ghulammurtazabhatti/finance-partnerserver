@@ -3,7 +3,7 @@ import { type Content, type FunctionCall, type FunctionDeclaration, GoogleGenAI 
 
 import { env } from '../config/env';
 
-export const AI_TIMEOUT_MS = 15_000;
+export const AI_TIMEOUT_MS = 30_000; // a long list takes a while
 
 export const aiAvailable = () => env.AI_ENABLED && env.GEMINI_API_KEY !== '';
 
