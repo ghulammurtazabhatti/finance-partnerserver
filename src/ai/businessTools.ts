@@ -17,6 +17,18 @@ const list = (properties: object, required: string[]) => ({
   items: { type: 'object', properties, required, additionalProperties: false },
 });
 
+const customer = {
+  name,
+  phone: { type: 'string', description: 'Exactly as written in the message, for example [PHONE_1]' },
+  startDate: date,
+  dueDay: { type: 'integer', description: 'Day of the month the customer pays, 1 to 28' },
+  paymentType: { type: 'string', enum: ['monthly', 'cash'], description: 'cash only when the customer pays each time' },
+  regular: {
+    ...list({ productName: name, qty: { type: 'number', description: 'Every day' } }, ['qty']),
+    description: 'What the customer takes every day ("roz")',
+  },
+};
+
 export const SETUP_BUSINESS = declare('setup_business', 'The user wants to add their own small business to the app.', {
   name,
   type: { type: 'string', enum: [...BUSINESS_TYPES] },
@@ -51,6 +63,24 @@ export const BUSINESS_DECLARATIONS = [
   declare('add_business_expenses', 'Two or more business expenses in one message. Send ALL of them.', {
     items: list({ name, category: { type: 'string', enum: [...EXPENSE_CATEGORIES] }, amount: rupees, date }, ['name', 'category', 'amount', 'date']),
   }),
+  declare('add_customer', 'One new customer.', customer, ['name', 'phone']),
+  declare('add_customers', 'Two or more new customers in one message. Send ALL of them.', {
+    items: list(customer, ['name', 'phone']),
+  }),
+  declare(
+    'customer_skip_day',
+    'A customer did not take their daily order on a day.',
+    { customerName: name, productName: name, date },
+    ['customerName', 'date'],
+  ),
+  declare(
+    'customer_extra',
+    'A customer took something extra on a day.',
+    { customerName: name, productName: name, qty: quantity, date },
+    ['customerName', 'qty', 'date'],
+  ),
+  declare('show_customers', 'Read how many customers there are and who owes what.'),
+  declare('show_customer', 'Read one customer: since when, daily order, this month and what they owe.', { customerName: name }),
   declare('transfer_to_home', 'The owner took business money home.', { amount: rupees }),
   declare('show_business_today', 'Read the sales of today.'),
 ];
@@ -58,7 +88,28 @@ export const BUSINESS_DECLARATIONS = [
 const text = z.string().trim().min(1).max(60);
 const positive = z.number().int().min(1).max(1_000_000_000);
 
+const newCustomer = z.object({
+  name: text,
+  phone: z.string().trim().min(1).max(30),
+  startDate: z.string().min(1).default('today'),
+  dueDay: z.number().int().min(1).max(28).optional().catch(undefined),
+  paymentType: z.enum(['monthly', 'cash']).optional().catch(undefined),
+  regular: z.array(z.object({ productName: z.string().max(60).optional(), qty: z.number().positive().max(100_000) })).max(10).optional(),
+});
+
 export const businessToolArgs = {
+  add_customer: newCustomer,
+  // Each item is checked like a single one
+  add_customers: z.object({ items: z.array(z.record(z.string(), z.unknown())).min(1) }),
+  customer_skip_day: z.object({ customerName: text, productName: z.string().max(60).optional(), date: z.string().min(1).default('today') }),
+  customer_extra: z.object({
+    customerName: text,
+    productName: z.string().max(60).optional(),
+    qty: z.number().positive().max(100_000),
+    date: z.string().min(1).default('today'),
+  }),
+  show_customers: z.object({}),
+  show_customer: z.object({ customerName: text }),
   setup_business: z.object({ name: text, type: z.enum(BUSINESS_TYPES), openingInvestment: z.number().int().min(0).max(1_000_000_000) }),
   set_product_rate: z.object({ productName: text, unit: z.enum(UNITS).optional(), price: positive }),
   add_sale: z.object({

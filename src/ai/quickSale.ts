@@ -17,7 +17,7 @@ const SALE_WORD = /^(becha|bechi|beche|bech|bika|biki|bikay|bikaya|sale|sell|sol
 // Words that carry no meaning here
 const FILLER = /^(aaj|aj|today|maine|mein|main|ne|hum|ham|ka|ki|ke|kay|of|a|i|hui|hua|huye|hue|gayi|gaya|diya|di|kiya|hai|tha|bhi|rs|rupay|rupees|rupaye|total|آج|میں|نے|کی|کا|کے|ہوئی|دیا)$/;
 // A rate, buying goods, waste or "not sold": never a sale. The AI reads these.
-const NOT_A_SALE = /^(rate|price|qeemat|keemat|bhav|liya|lia|liye|li|kharida|khareeda|kharidi|khareedi|mangwaya|bought|buy|udhar|udhaar|wapis|wapas|return|kharab|zaya|waste|nahi|nahin|not|ریٹ|لیا|خریدا|نہیں)$/;
+const NOT_A_SALE = /^(rate|price|qeemat|keemat|bhav|liya|lia|liye|li|kharida|khareeda|kharidi|khareedi|mangwaya|bought|buy|udhar|udhaar|ko|extra|کو|wapis|wapas|return|kharab|zaya|waste|nahi|nahin|not|ریٹ|لیا|خریدا|نہیں)$/;
 const YESTERDAY = /^(kal|yesterday|کل)$/;
 
 function toNumber(text: string): number | null {

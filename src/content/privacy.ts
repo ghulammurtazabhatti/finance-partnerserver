@@ -9,8 +9,8 @@ export const PRIVACY = [
   {
     title: 'What we send to the AI',
     english:
-      'To understand you, we send Google Gemini your message, voice or photo, your first name, your recent chat and the numbers of your budget (and of your business). We never send your email or password. On the free plan of Gemini, Google may keep and use what is sent to improve its products, and people at Google may read it. Do not send private papers.',
-    urdu: 'آپ کی بات سمجھنے کے لیے ہم گوگل جیمنی کو آپ کا پیغام، آواز یا تصویر، آپ کا پہلا نام، حالیہ چیٹ اور بجٹ کے اعداد بھیجتے ہیں۔ ای میل اور پاس ورڈ کبھی نہیں بھیجتے۔ جیمنی کے مفت پلان میں گوگل یہ معلومات رکھ سکتا ہے اور اپنی مصنوعات بہتر کرنے کے لیے استعمال کر سکتا ہے، اور گوگل کے لوگ انہیں پڑھ سکتے ہیں۔ نجی کاغذات نہ بھیجیں۔',
+      'To understand you, we send Google Gemini your message, voice or photo, your first name, your recent chat and the numbers of your budget (and of your business). We never send your email or password. Phone numbers you type are hidden before anything is sent; customer names are sent. A spoken message is sent as audio, so type phone numbers instead of saying them. On the free plan of Gemini, Google may keep and use what is sent to improve its products, and people at Google may read it. Do not send private papers.',
+    urdu: 'آپ کی بات سمجھنے کے لیے ہم گوگل جیمنی کو آپ کا پیغام، آواز یا تصویر، آپ کا پہلا نام، حالیہ چیٹ اور بجٹ کے اعداد بھیجتے ہیں۔ ای میل اور پاس ورڈ کبھی نہیں بھیجتے۔ آپ کے لکھے ہوئے فون نمبر بھیجنے سے پہلے چھپا دیے جاتے ہیں؛ گاہکوں کے نام بھیجے جاتے ہیں۔ بولا گیا پیغام آواز کی صورت میں جاتا ہے، اس لیے فون نمبر بولنے کے بجائے لکھیں۔ جیمنی کے مفت پلان میں گوگل یہ معلومات رکھ سکتا ہے اور اپنی مصنوعات بہتر کرنے کے لیے استعمال کر سکتا ہے، اور گوگل کے لوگ انہیں پڑھ سکتے ہیں۔ نجی کاغذات نہ بھیجیں۔',
   },
   {
     title: 'Voice and photos',

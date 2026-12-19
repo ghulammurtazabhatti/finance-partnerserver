@@ -8,6 +8,7 @@ import { getTimeZone } from '../services/userService';
 import { dateKeyIn } from '../utils/dates';
 import { rs } from '../utils/money';
 import { showBusinessToday } from './businessActions';
+import { showCustomer, showCustomers } from './customerActions';
 import { resolveDay } from './dates';
 import { toolArgs, type ToolName } from './tools';
 
@@ -15,6 +16,8 @@ export async function show(userId: string, tool: ToolName, raw: unknown): Promis
   const today = dateKeyIn(await getTimeZone(userId));
 
   if (tool === 'show_business_today') return showBusinessToday(userId);
+  if (tool === 'show_customers') return showCustomers(userId);
+  if (tool === 'show_customer') return showCustomer(userId, raw);
   if (tool === 'show_day') {
     const args = toolArgs.show_day.safeParse(raw);
     const date = args.success ? resolveDay(args.data.date, today) : null;

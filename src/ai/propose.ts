@@ -4,6 +4,7 @@ import { listProducts } from '../services/salesService';
 import { rs } from '../utils/money';
 import { type ActionData, propose } from './actions';
 import { ALONE, type BatchItem, type ListRow, type SingleAction } from './batch';
+import { proposeCustomers } from './customerActions';
 import { matchByName } from './match';
 import { toolArgs, type ToolName } from './tools';
 
@@ -86,9 +87,9 @@ const ONE_OF: Partial<Record<ToolName, ToolName>> = { add_sales: 'add_sale', add
 export function batchCard(items: BatchItem[], ask = ''): Card {
   if (items.length > MAX_LIST) return { reply: TOO_MANY };
   const products = items.every((i) => i.data.type === 'set_product_rate');
-  const summary = products
-    ? `Add these ${items.length} products?`
-    : `Save these ${items.length} changes?`;
+  const customers = items.every((i) => i.data.type === 'add_customer');
+  const what = products ? 'products' : customers ? 'customers' : '';
+  const summary = what ? `Add these ${items.length} ${what}?` : `Save these ${items.length} changes?`;
   return { reply: ask, proposal: { data: { type: 'batch', items }, summary } };
 }
 
@@ -106,6 +107,9 @@ export async function proposeCalls(userId: string, calls: Call[]): Promise<Card>
     items.push({ data, row: rowOf(data, proposal.summary) });
   };
 
+  // All new customers are checked together, so a number cannot be used twice
+  const customers: unknown[] = [];
+
   for (const call of calls) {
     if (items.length > MAX_LIST) break;
     if (ALONE.has(call.name) && calls.length > 1) {
@@ -119,12 +123,33 @@ export async function proposeCalls(userId: string, calls: Call[]): Promise<Card>
         items.push(...many.items);
         if (many.ask) asks.push(many.ask);
       }
+    } else if (call.name === 'add_customer') {
+      customers.push(call.args);
+    } else if (call.name === 'add_customers') {
+      const list = (call.args as ManyArgs | undefined)?.items;
+      if (!Array.isArray(list)) asks.push('I did not get the list. Please send it again.');
+      else customers.push(...list);
     } else if (ONE_OF[call.name]) {
       const list = (call.args as ManyArgs | undefined)?.items;
       if (!Array.isArray(list)) asks.push('I did not get the list. Please send it again.');
       else if (list.length > MAX_LIST) return { reply: TOO_MANY };
       else for (const args of list) await one(ONE_OF[call.name]!, args);
     } else await one(call.name, call.args);
+  }
+
+  if (customers.length > MAX_LIST) return { reply: TOO_MANY };
+  if (customers.length) {
+    const added = await proposeCustomers(userId, customers);
+    // One new customer keeps the simple Yes / No card. A taken number is only explained.
+    if (customers.length === 1 && added.items.length === 1) {
+      const [item] = added.items;
+      if (item.row.warning) asks.push(`${item.row.warning}.`);
+      else {
+        singles.push({ data: item.data, summary: added.summaries[0] });
+        items.push(item);
+      }
+    } else items.push(...added.items);
+    if (added.ask) asks.push(added.ask);
   }
 
   // One question at a time

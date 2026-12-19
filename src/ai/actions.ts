@@ -16,6 +16,7 @@ import { dateKeyIn, daysInMonth } from '../utils/dates';
 import { rs } from '../utils/money';
 import type { BatchData } from './batch';
 import { type BusinessActionData, executeBusiness, proposeBusiness } from './businessActions';
+import { type CustomerActionData, executeCustomer, proposeExtra, proposeSkip } from './customerActions';
 import { resolveDay } from './dates';
 import { type Match, matchByName } from './match';
 import { type ArgsOf, toolArgs, type ToolName } from './tools';
@@ -23,6 +24,7 @@ import { type ArgsOf, toolArgs, type ToolName } from './tools';
 export type ActionData =
   | BatchData // many changes on one card
   | BusinessActionData
+  | CustomerActionData
   | { type: 'skip_daily_item' | 'unskip_daily_item'; date: string; itemId: string; name: string }
   | { type: 'add_extra'; date: string; name: string; amount: number }
   | { type: 'add_plan_item'; itemType: 'monthly' | 'weekly' | 'daily'; name: string; amount: number }
@@ -136,6 +138,10 @@ export async function propose(userId: string, tool: ToolName, raw: unknown): Pro
       const { amount } = parsed.data as ArgsOf<'set_salary'>;
       return { data: { type: tool, salary: amount }, summary: `Change your monthly salary to ${rs(amount)}?` };
     }
+    case 'customer_skip_day':
+      return proposeSkip(userId, parsed.data as ArgsOf<'customer_skip_day'>);
+    case 'customer_extra':
+      return proposeExtra(userId, parsed.data as ArgsOf<'customer_extra'>);
     default:
       return proposeBusiness(userId, tool, parsed.data);
   }
@@ -271,6 +277,10 @@ export async function execute(userId: string, data: Exclude<ActionData, BatchDat
     case 'add_business_expense':
     case 'transfer_to_home':
       return executeBusiness(userId, data);
+    case 'add_customer':
+    case 'customer_skip':
+    case 'customer_extra':
+      return executeCustomer(userId, data);
     case 'skip_daily_item':
       await skipItem(userId, data.date, data.itemId);
       return `Done. ${data.name} is marked as not bought.`;

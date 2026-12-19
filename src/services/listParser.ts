@@ -1,4 +1,8 @@
 // Reads a pasted product list without the AI: "cheeni 160 kilo, chawal 320 kilo, anday 380 darjan"
+import { latinDigits, PHONE_LIKE } from '../utils/phone';
+
+export { latinDigits };
+
 import type { Unit } from '../models/Product';
 
 export const MAX_LIST = 50;
@@ -14,13 +18,21 @@ const UNIT_WORDS: Record<string, Unit> = {
 };
 // Words that are neither the name nor the price
 const FILLER = /^(rs|rupay|rupees|rupaye|rupee|روپے|ka|ki|ke|rate|price|per|wala|@|=|-|–|:)$/i;
-const URDU_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
-const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 
-export const latinDigits = (text: string) =>
-  text
-    .replace(/[۰-۹]/g, (d) => String(URDU_DIGITS.indexOf(d)))
-    .replace(/[٠-٩]/g, (d) => String(ARABIC_DIGITS.indexOf(d)));
+export type ParsedCustomer = { name: string; phone: string };
+
+// "Ali 0300-1234567", one customer per line. Lines without a number are left out.
+export function parseCustomerList(text: string): ParsedCustomer[] {
+  return latinDigits(text)
+    .split(/[\n;،,]/)
+    .flatMap((line) => {
+      const clean = line.replace(/^\s*(\d{1,2}[.)]\s+|[-*•]\s*)/, '');
+      const phone = clean.match(PHONE_LIKE)?.[0];
+      if (!phone) return [];
+      const name = clean.replace(phone, ' ').replace(/[:\-–|=]+/g, ' ').replace(/\s+/g, ' ').trim();
+      return name ? [{ name: name.slice(0, 60), phone }] : [];
+    });
+}
 
 function parseLine(line: string): ParsedProduct | null {
   const words = line

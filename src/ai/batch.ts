@@ -38,6 +38,8 @@ function withRowEdit({ data, row }: BatchItem, edit: RowEdit): SingleAction {
   const unit = allowed('unit');
   const qty = allowed('qty');
   switch (data.type) {
+    case 'add_customer':
+      return { ...data, name: name ?? data.name };
     case 'set_product_rate':
       return { ...data, name: name ?? data.name, unit: unit ?? data.unit, price: amount ?? data.price };
     case 'add_sale':

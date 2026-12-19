@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 
+import { previewList } from '../ai/listPreview';
+
 import { getUserId } from '../middleware/auth';
 import * as customers from '../services/customerService';
 import { customerQuerySchema } from '../validators/business.validator';
@@ -16,6 +18,9 @@ export async function get(req: Request, res: Response) {
 }
 export async function create(req: Request, res: Response) {
   res.status(201).json(await customers.addCustomer(getUserId(req), req.body));
+}
+export async function preview(req: Request, res: Response) {
+  res.json(await previewList(getUserId(req), req.body.text, 'customers'));
 }
 export async function bulk(req: Request, res: Response) {
   res.status(201).json(await customers.addCustomers(getUserId(req), req.body.items));

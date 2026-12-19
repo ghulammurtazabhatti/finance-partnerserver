@@ -29,7 +29,7 @@ type Product = Awaited<ReturnType<typeof listProducts>>['products'][number];
 const names = (list: Product[]) => list.map((p) => p.name).join(' or ');
 
 // The product the user means. With no name, a business with one product sells that one.
-function findByName(query: string, list: Product[]): Product | { ask: string } | null {
+export function findByName(query: string, list: Product[]): Product | { ask: string } | null {
   if (!query) {
     if (list.length === 1) return list[0];
     return { ask: list.length ? `Which product: ${names(list)}?` : RATE_EXAMPLE };

@@ -113,4 +113,4 @@ export type ToolName = keyof typeof toolArgs;
 export type ArgsOf<T extends ToolName> = z.infer<(typeof toolArgs)[T]>;
 
 export const isToolName = (value: string): value is ToolName => value in toolArgs;
-export const SHOW_TOOLS: ToolName[] = ['show_day', 'show_month', 'show_goals', 'show_income', 'show_savings', 'show_business_today'];
+export const SHOW_TOOLS: ToolName[] = ['show_day', 'show_month', 'show_goals', 'show_income', 'show_savings', 'show_business_today', 'show_customers', 'show_customer'];

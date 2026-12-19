@@ -43,6 +43,7 @@ route('delete', '/transfers/:id', business.removeTransfer);
 
 route('get', '/customers', customer.list);
 route('post', '/customers', customer.create, v.customerSchema);
+route('post', '/customers/preview', customer.preview, v.listTextSchema);
 route('post', '/customers/bulk', customer.bulk, v.bulkCustomersSchema);
 route('get', '/customers/:id', customer.get);
 route('patch', '/customers/:id', customer.update, v.updateCustomerSchema);
