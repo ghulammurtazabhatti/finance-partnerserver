@@ -83,6 +83,14 @@ describe('customers in the chat', () => {
     expect(sent()).toContain('[PHONE_1]');
   });
 
+  it('pays monthly unless the user said cash', async () => {
+    const auth = await shop();
+    aiCalls(['add_customer', { name: 'Sara', phone: '[PHONE_1]', paymentType: 'cash' }]);
+    expect((await say(auth, 'naya customer Sara 03001234567')).pendingAction.summary).toContain('pays on day 5');
+    aiCalls(['add_customer', { name: 'Sara', phone: '[PHONE_1]', paymentType: 'cash' }]);
+    expect((await say(auth, 'Sara 03001234567 cash wali')).pendingAction.summary).toContain('pays cash');
+  });
+
   it('adds ten from a list with one Yes; a taken number is left out', async () => {
     const auth = await shop();
     await post(auth, '/business/customers', { name: 'Old', phone: '03000000000' });

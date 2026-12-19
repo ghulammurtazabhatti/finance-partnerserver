@@ -25,6 +25,17 @@ const BAD_DATE = 'I can only use today or a past day. Which day do you mean?';
 const onDay = (date: string, today: string) => (date === today ? 'today' : `on ${date}`);
 const orderText = (o: Order) => `${o.qty} ${o.unit} ${o.name}`;
 
+const CASH_WORD = /\b(cash|naqad|naqd|nakad|nagad)\b|نقد|کیش/i;
+
+// A monthly customer is the normal case. The AI may say "cash" only when the user did.
+export function withoutUnsaidCash(args: unknown, message: string): unknown {
+  if (CASH_WORD.test(message)) return args;
+  const clean = (c: unknown) =>
+    (c as { paymentType?: string } | null)?.paymentType === 'cash' ? { ...(c as object), paymentType: undefined } : c;
+  const items = (args as { items?: unknown } | undefined)?.items;
+  return Array.isArray(items) ? { items: items.map(clean) } : clean(args);
+}
+
 export async function proposeCustomers(userId: string, wanted: unknown[]) {
   const business = await requireBusiness(userId);
   const today = businessToday(business);

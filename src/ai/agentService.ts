@@ -11,7 +11,7 @@ import { rs } from '../utils/money';
 import { type ActionData, execute, type Edits, propose, withEdits } from './actions';
 import { executeBatch, listCard, type ListCard, type RowEdit } from './batch';
 import { businessContext } from './businessActions';
-import { proposeCustomers } from './customerActions';
+import { proposeCustomers, withoutUnsaidCash } from './customerActions';
 import { looksLikeList, parseCustomerList, parseProductList } from '../services/listParser';
 import { batchCard, proposeCalls, proposeProducts } from './propose';
 import { buildContext } from './context';
@@ -82,7 +82,7 @@ async function think(userId: string, message: string, mode: ChatMode): Promise<A
   if (changes.length) {
     if (changes[0].name === 'start_month_end') return { reply: said, startMonthEnd: true };
     const wanted = changes.filter((c) => c.name !== 'start_month_end');
-    return proposeCalls(userId, wanted.map((c) => ({ name: c.name as keyof typeof toolArgs, args: phones.unmask(c.args) })));
+    return proposeCalls(userId, wanted.map((c) => ({ name: c.name as keyof typeof toolArgs, args: withoutUnsaidCash(phones.unmask(c.args), message) })));
   }
 
   if (calls.length && first.content) {
