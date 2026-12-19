@@ -51,6 +51,10 @@ describe('profile, items and plan', () => {
       notBoughtThisMonth: 0,
       extrasThisMonth: 0,
       expectedSaving: 48800,
+      spentPercent: expect.any(Number),
+      daysLeft: expect.any(Number),
+      budgetStatus: expect.any(String),
+      billsDue: expect.any(Array),
     });
   });
 

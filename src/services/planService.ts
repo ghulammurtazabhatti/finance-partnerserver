@@ -1,6 +1,7 @@
 import { ExpenseItem, type ItemType } from '../models/ExpenseItem';
 import { dateKeyIn } from '../utils/dates';
 import { getMonth } from './dayService';
+import { type Bill, billsDue, type BudgetStatus, budgetProgress } from './homeNumbers';
 import { fixedIncome, sideIncomeAvg3, sideIncomeThisMonth } from './incomeService';
 import { CURRENT } from './itemService';
 import { getUserOrFail } from './userService';
@@ -30,6 +31,14 @@ export type PlanSummary = {
   notBoughtThisMonth: number;
   extrasThisMonth: number;
   expectedSaving: number;
+};
+
+// What GET /api/plan/summary also tells the Home screen
+export type HomeSummary = PlanSummary & {
+  spentPercent: number; // of the plan total, may pass 100
+  daysLeft: number; // in this month, after today
+  budgetStatus: BudgetStatus;
+  billsDue: Bill[];
 };
 
 export type MonthSoFar = { spent: number; notBoughtSaved: number; extraTotal: number };
@@ -70,15 +79,21 @@ export function buildSummary(
   };
 }
 
-export async function getPlanSummary(userId: string): Promise<PlanSummary> {
+export async function getPlanSummary(userId: string): Promise<HomeSummary> {
   const user = await getUserOrFail(userId);
-  const items = await ExpenseItem.find({ userId, ...CURRENT }).select('type amount active').lean();
-  const current = dateKeyIn(user.timezone).slice(0, 7);
+  const items = await ExpenseItem.find({ userId, ...CURRENT }).select('type amount active name dueDay').lean();
+  const today = dateKeyIn(user.timezone);
+  const current = today.slice(0, 7);
   const [month, fixed, thisMonth, avg3] = await Promise.all([
     getMonth(userId, current),
     fixedIncome(userId),
     sideIncomeThisMonth(userId, current),
     sideIncomeAvg3(userId, current),
   ]);
-  return buildSummary(fixed, items, month, { thisMonth, avg3 });
+  const summary = buildSummary(fixed, items, month, { thisMonth, avg3 });
+  return {
+    ...summary,
+    ...budgetProgress(today, summary.planTotal, summary.spentSoFar),
+    billsDue: billsDue(items, today),
+  };
 }
