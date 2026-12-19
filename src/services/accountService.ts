@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs';
 import { Business } from '../models/Business';
 import { BusinessExpense } from '../models/BusinessExpense';
 import { ChatMessage } from '../models/ChatMessage';
+import { Customer } from '../models/Customer';
+import { DeliveryChange } from '../models/DeliveryChange';
 import { DayLog } from '../models/DayLog';
 import { ExpenseItem } from '../models/ExpenseItem';
 import { Goal } from '../models/Goal';
@@ -24,7 +26,7 @@ import { ApiError } from '../utils/ApiError';
 // Every model with a userId. A test fails if a new one is missing here.
 export const USER_DATA = [
   ChatMessage, DayLog, ExpenseItem, Goal, GoalDeposit, IncomeEntry, IncomeSource, MonthClose, PendingAction, RewardClaim,
-  MonthSummary, SavingsWithdrawal, Business, Product, Sale, BusinessExpense, HomeTransfer,
+  MonthSummary, SavingsWithdrawal, Business, Product, Sale, BusinessExpense, HomeTransfer, Customer, DeliveryChange,
 ];
 
 async function erase(user: UserDoc, password: string): Promise<boolean> {

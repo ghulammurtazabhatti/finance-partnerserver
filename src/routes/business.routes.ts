@@ -2,6 +2,7 @@ import { type RequestHandler, Router } from 'express';
 import type { ZodType } from 'zod';
 
 import * as business from '../controllers/business.controller';
+import * as customer from '../controllers/customer.controller';
 import { requireAuth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -39,3 +40,14 @@ route('delete', '/expenses/:id', business.removeExpense);
 route('get', '/transfers', business.transfers);
 route('post', '/transfers', business.createTransfer, v.transferSchema);
 route('delete', '/transfers/:id', business.removeTransfer);
+
+route('get', '/customers', customer.list);
+route('post', '/customers', customer.create, v.customerSchema);
+route('post', '/customers/bulk', customer.bulk, v.bulkCustomersSchema);
+route('get', '/customers/:id', customer.get);
+route('patch', '/customers/:id', customer.update, v.updateCustomerSchema);
+route('delete', '/customers/:id', customer.remove);
+route('post', '/customers/:id/days/:date/skip', customer.skip, v.skipDaySchema);
+route('post', '/customers/:id/days/:date/extra', customer.extra, v.orderSchema);
+route('delete', '/customers/:id/days/:date/extra', customer.removeExtra);
+route('post', '/customers/:id/days/:date/qty', customer.qty, v.orderSchema);

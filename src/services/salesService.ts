@@ -1,11 +1,14 @@
 // Products, their rates and sales. total = qty x the rate of that day, in whole rupees.
 import { isValidObjectId, type Types } from 'mongoose';
 
+import { Customer } from '../models/Customer';
+import { DeliveryChange } from '../models/DeliveryChange';
 import { Product, type ProductDoc, type Unit } from '../models/Product';
 import { Sale } from '../models/Sale';
 import { ApiError } from '../utils/ApiError';
 import { dateKeyIn } from '../utils/dates';
 import { businessDate, businessToday, requireBusiness } from './businessService';
+import { loadDeliveries } from './deliveries';
 
 type Rate = { price: number; from: string };
 
@@ -74,10 +77,19 @@ export async function updateProduct(userId: string, id: string, changes: Partial
   return toPublicProduct(product, businessToday(business));
 }
 
-// With sales it is only hidden, so history keeps its name
+// A product someone gets daily cannot be removed. With history it is only hidden.
 export async function removeProduct(userId: string, id: string) {
   const product = await findProduct(userId, id);
-  if (await Sale.exists({ userId, productId: product._id })) {
+  const ordered = await Customer.findOne({
+    userId,
+    regular: { $elemMatch: { productId: product._id, to: null } },
+  });
+  if (ordered) throw ApiError.badRequest(`${ordered.name} gets ${product.name} daily. Change their order first`);
+  const used =
+    (await Sale.exists({ userId, productId: product._id })) ||
+    (await Customer.exists({ userId, 'regular.productId': product._id })) ||
+    (await DeliveryChange.exists({ userId, 'extra.productId': product._id }));
+  if (used) {
     product.active = false;
     await product.save();
   } else await product.deleteOne();
@@ -131,7 +143,7 @@ export function toPublicSale(business: { timezone: string }, s: SaleLike) {
   };
 }
 
-export type SaleInput = { date?: string; productId?: string; qty?: number; total?: number; note?: string };
+export type SaleInput = { date?: string; productId?: string; qty?: number; total?: number; note?: string; customerId?: string };
 
 // What a sale would be, without saving it: the chat card shows this maths
 export async function priceSale(userId: string, input: SaleInput) {
@@ -152,7 +164,15 @@ export async function priceSale(userId: string, input: SaleInput) {
 
 export async function addSale(userId: string, input: SaleInput, createdBy: 'chat' | 'form' = 'form') {
   const { business, date, product, qty, unitPrice, total } = await priceSale(userId, input);
+  // A sale to a monthly customer is on credit
+  let customer = null;
+  if (input.customerId) {
+    customer = isValidObjectId(input.customerId) ? await Customer.findOne({ _id: input.customerId, userId }) : null;
+    if (!customer) throw ApiError.notFound('Customer not found');
+  }
   const sale = await Sale.create({
+    customerId: customer?._id,
+    paymentType: customer?.paymentType === 'monthly' ? 'credit' : 'cash',
     userId,
     businessId: business._id,
     date,
@@ -174,11 +194,31 @@ export async function listSales(userId: string, query: { date?: string; month?: 
     ? { $gte: `${query.month}-01`, $lte: `${query.month}-31` }
     : businessDate(business, query.date);
   const sales = await Sale.find({ userId, businessId: business._id, date }).sort({ date: -1, createdAt: -1 }).lean();
-  return {
-    sales: sales.map((s) => toPublicSale(business, s)),
-    total: sales.reduce((n, s) => n + s.total, 0),
-    count: sales.length,
-  };
+  // Customers' daily deliveries are part of the sales too. They are changed on the customer, not here.
+  const delivered = await loadDeliveries(userId, business._id, businessToday(business));
+  const names = new Map(delivered.customers.map((c) => [String(c._id), c.name]));
+  const wanted = typeof date === 'string' ? date : query.month!;
+  const deliveries = delivered.all
+    .filter((d) => d.date.startsWith(wanted))
+    .map((d) => ({
+      id: `delivery:${d.customerId}:${d.date}:${d.productId}:${d.kind}`,
+      date: d.date,
+      productId: d.productId,
+      name: d.name,
+      unit: d.unit,
+      qty: d.qty,
+      unitPrice: null,
+      total: d.total,
+      note: '',
+      createdBy: 'delivery' as const,
+      canDelete: false,
+      customerName: names.get(d.customerId) ?? null,
+    }));
+  const all = [
+    ...sales.map((s) => ({ ...toPublicSale(business, s), customerName: names.get(String(s.customerId)) ?? null })),
+    ...deliveries,
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  return { sales: all, total: all.reduce((n, s) => n + s.total, 0), count: all.length };
 }
 
 export async function removeSale(userId: string, id: string) {

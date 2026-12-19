@@ -3,8 +3,8 @@ export const PRIVACY = [
   {
     title: 'What we collect',
     english:
-      'Your name, email and password (the password is stored scrambled). Your income, expenses, savings goals, rewards and chat messages. If you add a business: its name, products, rates, sales and expenses.',
-    urdu: 'آپ کا نام، ای میل اور پاس ورڈ (پاس ورڈ خفیہ شکل میں محفوظ ہوتا ہے)۔ آپ کی آمدنی، خرچ، بچت کے اہداف، انعامات اور چیٹ کے پیغامات۔ کاروبار شامل کرنے پر اس کا نام، اشیاء، ریٹ، فروخت اور اخراجات۔',
+      'Your name, email and password (the password is stored scrambled). Your income, expenses, savings goals, rewards and chat messages. If you add a business: its name, products, rates, sales and expenses, and the customers you add (name, phone number, address, notes and what they buy).',
+    urdu: 'آپ کا نام، ای میل اور پاس ورڈ (پاس ورڈ خفیہ شکل میں محفوظ ہوتا ہے)۔ آپ کی آمدنی، خرچ، بچت کے اہداف، انعامات اور چیٹ کے پیغامات۔ کاروبار شامل کرنے پر اس کا نام، اشیاء، ریٹ، فروخت اور اخراجات، اور آپ کے شامل کردہ گاہک (نام، فون نمبر، پتہ، نوٹ اور ان کی خریداری)۔',
   },
   {
     title: 'What we send to the AI',

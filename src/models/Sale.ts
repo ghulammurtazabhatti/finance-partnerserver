@@ -12,7 +12,8 @@ export interface ISale {
   qty?: number; // can be 0.25
   unitPrice?: number;
   total: number; // whole rupees
-  paymentType: 'cash';
+  paymentType: 'cash' | 'credit';
+  customerId?: Types.ObjectId;
   note?: string;
   createdBy: 'chat' | 'form';
   createdAt: Date;
@@ -29,7 +30,8 @@ const schema = new Schema<ISale>(
     qty: Number,
     unitPrice: Number,
     total: { type: Number, required: true, min: 1, validate: Number.isInteger },
-    paymentType: { type: String, enum: ['cash'], default: 'cash' },
+    paymentType: { type: String, enum: ['cash', 'credit'], default: 'cash' },
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer' },
     note: String,
     createdBy: { type: String, enum: ['chat', 'form'], required: true },
   },

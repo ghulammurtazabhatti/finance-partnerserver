@@ -7,6 +7,7 @@ import { IncomeSource } from '../models/IncomeSource';
 import { Sale } from '../models/Sale';
 import { ApiError } from '../utils/ApiError';
 import { dateKeyIn } from '../utils/dates';
+import { loadDeliveries } from './deliveries';
 import { BUSINESS } from './incomeSetup';
 import { toPublicSale } from './salesService';
 import { getTimeZone } from './userService';
@@ -79,18 +80,27 @@ export async function dashboard(userId: string, date?: string) {
   const month = day.slice(0, 7);
   const mine = { userId: business.userId, businessId: business._id };
 
-  const [monthSales, monthExpenses, last, sold, spent, moved] = await Promise.all([
+  const [monthSales, monthExpenses, last, sold, spent, moved, lent, delivered] = await Promise.all([
     Sale.find({ ...mine, date: inMonth(month) }).sort({ createdAt: 1 }).lean(),
     BusinessExpense.find({ ...mine, date: inMonth(month) }).lean(),
     Sale.find(mine).sort({ date: -1, createdAt: -1 }).limit(10).lean(),
     allTime(Sale, { ...mine, paymentType: 'cash' }, '$total'),
     allTime(BusinessExpense, mine, '$amount'),
     allTime(HomeTransfer, mine, '$amount'),
+    allTime(Sale, { ...mine, paymentType: 'credit' }, '$total'),
+    loadDeliveries(userId, business._id, businessToday(business)),
   ]);
+
+  const uptoDay = delivered.all.filter((d) => d.date <= day);
+  const monthDelivered = uptoDay.filter((d) => d.date.startsWith(month));
+  const todayDelivered = monthDelivered.filter((d) => d.date === day);
+  // Cash customers pay at once; monthly customers owe it
+  const cashDelivered = sumOf(delivered.all.filter((d) => !d.credit));
+  const owed = lent + sumOf(delivered.all.filter((d) => d.credit));
 
   const todays = monthSales.filter((s) => s.date === day);
   const byProduct = new Map<string, { productId: string | null; name: string; unit: string | null; qty: number; total: number }>();
-  for (const sale of monthSales) {
+  for (const sale of [...monthSales, ...monthDelivered]) {
     const key = String(sale.productId ?? '');
     const row = byProduct.get(key) ?? { productId: key || null, name: 'Other sales', unit: null, qty: 0, total: 0 };
     if (sale.productId) {
@@ -105,12 +115,15 @@ export async function dashboard(userId: string, date?: string) {
   return {
     business: toPublicBusiness(business),
     date: day,
-    todaySales: sumOf(todays),
-    todayCount: todays.length,
-    monthSales: sumOf(monthSales),
+    todaySales: sumOf(todays) + sumOf(todayDelivered),
+    todayCount: todays.length + new Set(todayDelivered.map((d) => d.customerId)).size,
+    monthSales: sumOf(monthSales) + sumOf(monthDelivered),
     monthExpenses: sumOf(monthExpenses),
-    monthProfit: sumOf(monthSales) - sumOf(monthExpenses),
-    cashInHand: business.openingInvestment + sold - spent - moved,
+    monthProfit: sumOf(monthSales) + sumOf(monthDelivered) - sumOf(monthExpenses),
+    cashInHand: business.openingInvestment + sold + cashDelivered - spent - moved,
+    customers: delivered.customers.length,
+    activeCustomers: delivered.customers.filter((c) => c.active).length,
+    creditOwed: owed,
     lastSales: last.map((s) => toPublicSale(business, s)),
     salesByProduct: [...byProduct.values()].sort((a, b) => b.total - a.total),
   };
